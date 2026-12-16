@@ -39,6 +39,35 @@ def device(address="FFFFFF", model="Unknown", reported="Unknown"):
 
 
 class TypeLookupTest(unittest.TestCase):
+    def test_reception_orders_circular_counts_and_ignores_missing_signal(self):
+        dev = device()
+        dev["kismet.device.base.packets.rrd"] = {
+            "kismet.common.rrd.last_time": 121,
+            "kismet.common.rrd.minute_vec": list(range(60)),
+        }
+        dev["kismet.device.base.signal"] = {
+            "kismet.common.signal.type": "none", "kismet.common.signal.last_signal": 0,
+        }
+        rx = _parse_device(dev).to_dict()["reception"]
+        self.assertEqual(rx["counts"], list(range(2, 60)) + [0, 1])
+        self.assertNotIn("dbm", rx)
+        dev["kismet.device.base.signal"].update({
+            "kismet.common.signal.type": "dbm", "kismet.common.signal.last_signal": -68,
+        })
+        self.assertEqual(_parse_device(dev).reception["dbm"], -68)
+
+    def test_position_age_uses_position_packet_and_explicit_vertical_units(self):
+        dev = device()
+        dev["kismet.device.base.last_time"] = 200
+        dev["adsb.device"].update({"adsb.device.even_ts": 180, "adsb.device.odd_ts": 181,
+                                   "adsb.device.vertical_rate_fpm": -1200})
+        parsed = _parse_device(dev).to_dict()
+        self.assertEqual(parsed["position_ts"], 181)
+        self.assertAlmostEqual(parsed["vertical_speed_m_s"], -6.096)
+        dev["adsb.device"]["vertical_speed_m_s"] = 0
+        self.assertEqual(_parse_device(dev).vertical_speed_m_s, 0)
+        self.assertIsNone(_parse_device(device()).vertical_speed_m_s)
+
     def test_bundled_data_and_search_boundaries(self):
         index = _address_index()
         self.assertGreater(len(index), 300_000 * ROW_SIZE)

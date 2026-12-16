@@ -711,6 +711,23 @@ button svg { width: 17px; height: 17px; display: block; stroke: currentColor; st
 .monitor.collapsed { width: min(290px, calc(100% - 32px)); }
 .monitor.collapsed .monitor-scope, .monitor.collapsed footer, .monitor.collapsed .monitor-info, .monitor.collapsed #monitor-expand { display: none; }
 .monitor.collapsed header { border: none; }
+#monitor.showing-aircraft, .aircraft-rx.collapsed .rx-body { display: none; }
+.aircraft-rx { --signal: #fbbf24; max-height: calc(100% - 44px); overflow-y: auto; }
+.aircraft-rx .heard { margin-right: .55rem; }
+.aircraft-rx .type, .aircraft-rx footer span:last-child { white-space: nowrap; }
+.aircraft-rx strong, .aircraft-rx footer span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rx-body { padding: 0 .9rem; color: #aec1d5; font: .67rem var(--mono); }
+.rx-chart {
+  display: flex; align-items: end; justify-content: center; gap: 2px;
+  height: clamp(42px, 7vh, 80px); padding: 5px;
+  border: 1px solid #284158; border-radius: 5px;
+  background: repeating-linear-gradient(#172b3e 0 1px, transparent 1px 25%) #06121f;
+}
+.rx-chart i { flex: 1; background: linear-gradient(#ffda79, #d48d22); border-radius: 1px; }
+.rx-caption { display: flex; justify-content: space-between; margin: .38rem 0 .7rem; }
+.rx-caption span:last-child { color: var(--signal); }
+.rx-body dl { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: .55rem .25rem; margin: 0; }
+.rx-body dd { color: #f6fbff; margin: .16rem 0 0; font-size: .77rem; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 
 @media (max-width: 1140px) {

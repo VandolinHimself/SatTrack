@@ -286,6 +286,37 @@ class PassMonitor:
                 self._next = time.monotonic() + 0.2
             return self._snapshot
 
+    def audio(self, capture_id: str, cursor: int):
+        """Bounded mono PCM at the live edge. Never serve archive audio."""
+        state = read_status() or {}
+        if (state.get("phase") != "recording" or state.get("dry_run")
+                or state.get("capture_id") != capture_id or not _CAPTURE.fullmatch(capture_id)):
+            return None
+        folder = self.root / capture_id
+        signal = state.get("backend") == "meteor_live"
+        path = folder / ".monitor.wav" if signal else folder.with_suffix(".wav")
+        try:
+            if not self._allowed(path):
+                return None
+            with path.open("rb") as stream:
+                fmt = _pcm_format(stream)
+                if not fmt:
+                    return None
+                start, channels, rate = fmt
+                if channels != 1 or not 8000 <= rate <= 96000:
+                    return None
+                end = (stream.seek(0, 2) - start) // 2
+                if end <= 0 or end == cursor:
+                    return None
+                if cursor < 0 or cursor > end or end - cursor > rate * 2:
+                    cursor = max(0, end - rate // 2)
+                stream.seek(start + 2 * cursor)
+                data = stream.read(2 * (end - cursor))
+                if len(data) == 2 * (end - cursor):
+                    return data, rate, end, signal
+        except (OSError, struct.error):
+            return None
+
     def image(self, revision: str) -> bytes | None:
         with self._lock:
             if self._image and self._image[0] == revision:

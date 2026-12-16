@@ -79,14 +79,19 @@ test("headings, selection, equipment changes and missing headings update one ent
     ModelGraphics: class { constructor(settings) { Object.assign(this, settings); } },
     Color: { fromCssColorString: s => s },
     Math: { toRadians: d => d * Math.PI / 180 },
-    HeadingPitchRoll: class { constructor(h) { this.heading = h; } },
+    HeadingPitchRoll: class { constructor(h, p) { this.heading = h; this.pitch = p; } },
     Transforms: { headingPitchRollQuaternion: (pos, hpr) => [pos, hpr.heading] },
   };
   const ent = {};
-  update(ent, { type_code: "C150", heading: 0 }, "north", false);
+  update(ent, { type_code: "C150", heading: 0 }, "north", false, 0);
   assert.deepEqual(ent.orientation, ["north", Math.PI / 2]);
   const old = ent.model;
-  update(ent, { type_code: "C150", heading: 90 }, "east", true);
+  ent._speed = 50;
+  update(ent, { type_code: "C150", heading: 90 }, "east", true, 100);
+  assert.ok(ent._displayHeading > 0 && ent._displayHeading < 5);
+  assert.ok(ent._bank < 0 && ent._bank >= -.52);
+  for (let ms = 200; ms <= 20000; ms += 100) SatTrackAircraft.orient(ent, "east", ms);
+  assert.equal(ent._bank, 0);
   assert.deepEqual(ent.orientation, ["east", Math.PI]);
   assert.equal(ent.model, old);
   assert.ok(ent.model.minimumPixelSize > 44);
@@ -94,4 +99,37 @@ test("headings, selection, equipment changes and missing headings update one ent
   assert.deepEqual(ent.orientation, ["next", Math.PI]);
   assert.notEqual(ent.model, old);
   assert.equal(ent.model.minimumPixelSize, 44);
+  const crossing = {_speed: 100};
+  update(crossing, {heading: 359}, "north", false, 0);
+  update(crossing, {heading: 2}, "north", false, 100);
+  assert.ok(crossing._displayHeading > 359 && crossing._bank < 0);
+  update(crossing, {heading: 345}, "north", false, 350);
+  assert.ok(crossing._bank > 0);
+});
+
+test("independent fixes recover course, speed and vertical rate without treating repeats as level flight", () => {
+  const ent = {};
+  const fix = {type_code:"A320", lat:33, lon:-97, alt_m:1800, heading:0, speed_m_s:0};
+  const {measure, orient} = SatTrackAircraft;
+  measure(ent, fix, 0, 180);
+  const climb = {...fix, lon:-96.99, alt_m:1840};
+  measure(ent, climb, 5000, 180);
+  assert.equal(ent._course, 90);
+  assert.ok(ent._speed > 180 && ent._speed < 190);
+  assert.equal(ent._climb, 8);
+  measure(ent, climb, 6000, 180);
+  assert.equal(ent._climb, 8);
+  measure(ent, {...climb, alt_m:1810}, 10000, 180);
+  assert.equal(ent._climb, -6);
+  ent._vertical = 8;
+  orient(ent, "air", 0);
+  orient(ent, "air", 500);
+  assert.ok(ent._pitch > 0 && ent._pitch < Math.atan2(8, ent._speed));
+  ent._vertical = -6;
+  for (let t=600; t<=4500; t+=100) orient(ent, "air", t);
+  assert.ok(ent._pitch < 0);
+  const heli = {};
+  measure(heli, {...fix, type_code:"B407", speed_m_s:25}, 0, 180);
+  measure(heli, {...fix, type_code:"B407"}, 5000, 180);
+  assert.equal(heli._speed, 0);
 });

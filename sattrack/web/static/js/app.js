@@ -14,7 +14,11 @@ function loadModelLibrary(name) {
   document.head.appendChild(script);
 }
 if (typeof SatTrackSatellites === "undefined") loadModelLibrary("satellite-models");
-if (typeof SatTrackAircraft === "undefined") loadModelLibrary("aircraft-models");
+if (document.head && (typeof SatTrackAircraft === "undefined" || !SatTrackAircraft.measure)) {
+  const library = document.createElement("script");
+  library.src = "/static/js/aircraft-models.js" + assetQuery;
+  document.head?.appendChild(library);
+}
 
 function setEntityPosition(entity, cartesian) {
   if (!entity._posProp) {
@@ -127,6 +131,7 @@ class CesiumGlobe {
     const handler = this.viewer.screenSpaceEventHandler;
     handler.setInputAction(() => {
       if (this.followNorad != null || this.followIcao != null) {
+        this._cancelApproach();
         this.userNavigated = true;
         this.viewer.trackedEntity = undefined;
         const hint = document.getElementById("follow-hint");
@@ -403,7 +408,7 @@ class CesiumGlobe {
   }
 
   _updateAircraft(adsb) {
-    if (typeof SatTrackAircraft === "undefined") return;
+    if (typeof SatTrackAircraft === "undefined" || !SatTrackAircraft.measure) return;
     const seen = new Set();
     const now = performance.now();
     for (const ac of adsb?.aircraft || []) {
@@ -431,44 +436,31 @@ class CesiumGlobe {
             scaleByDistance: new Cesium.NearFarScalar(50000, 1.05, 400000, 0.75),
           },
         });
+        ent._icao = ac.icao;
         this.aircraftEntities.set(ac.icao, ent);
         setEntityPosition(ent, pos);
       }
-      // Interpolate only between received fixes. No indefinite extrapolation
-      // when the receiver stops reporting an aircraft or hands off the SDR.
-      if (!Cesium.Cartesian3.equals(ent._destination, pos)) {
-        const start = ent._posProp.getValue();
-        const distance = Cesium.Cartesian3.distance(start, pos);
-        const interval = now - (ent._fixTime ?? now);
-        ent._destination = pos;
-        ent._fixTime = now;
-        if (distance > 2 && distance < 12000 && interval < 30000) {
-          ent._motion = { start, now, duration: Math.min(10000, Math.max(500, interval)) };
-          this._animatePositions();
-        } else {
-          ent._motion = null;
-          setEntityPosition(ent, pos);
-        }
+      const returning = ent._missingSince != null;
+      const fresh = SatTrackAircraft.measure(ent, ac, now, ground ?? 0);
+      if (returning && selected && !this.userNavigated) this._showFollowHint(label);
+      SatTrackAircraft.update(ent, {...ac, heading: ent._course}, ent._posProp.getValue(), selected, now);
+      ent._floor = (ground ?? 0) + 4;
+      if (fresh || returning || !ent._flight) {
+        ent._flight = {anchor: pos, at: now - (ac.fix_age_s || 0) * 1000, last: ent._flight?.last ?? now};
       }
-      SatTrackAircraft.update(ent, ac, pos, selected);
+      this._animatePositions();
       ent.name = label;
       ent.label.show = !selected || this.userNavigated;
       ent.label.text = [label, ac.type_code].filter(Boolean).join(" · ");
       ent.label.fillColor = color;
 
       let trail = this.aircraftTrails.get(ac.icao);
-      if (ac.heading != null) {
-        const len = Math.min(18000, Math.max(4000, (ac.speed_m_s || 120) * 30));
-        const rad = Cesium.Math.toRadians(ac.heading);
-        const dLat = Cesium.Math.toDegrees(len / 6378137) * Math.cos(rad);
-        const dLon = Cesium.Math.toDegrees(len / 6378137) * Math.sin(rad) /
-          Math.max(0.01, Math.cos(Cesium.Math.toRadians(ac.lat)));
-        const tail = Cesium.Cartesian3.fromDegrees(ac.lon - dLon, ac.lat - dLat, height);
+      if (Number.isFinite(ent._course) && ent._speed > 0) {
         if (!trail) {
           trail = this.viewer.entities.add({
             id: "adsb-trail-" + ac.icao,
             polyline: {
-              positions: [tail, pos], width: 1.5, material: color.withAlpha(0.55),
+              positions: [], width: 1.5, material: color.withAlpha(0.55),
               arcType: Cesium.ArcType.NONE,
               distanceDisplayCondition: new Cesium.DistanceDisplayCondition(1000, 1000000),
             },
@@ -476,19 +468,35 @@ class CesiumGlobe {
           this.aircraftTrails.set(ac.icao, trail);
         }
         trail.show = true;
-        ent._tailOffset = Cesium.Cartesian3.subtract(tail, pos, new Cesium.Cartesian3());
+        ent._trailLength = Math.min(18000, Math.max(4000, ent._speed * 30));
         this._positionTrail(ent, trail, ent._posProp.getValue());
       } else if (trail) {
         trail.show = false;
       }
     }
+    this._pruneAircraft(seen, now);
+  }
+
+  _pruneAircraft(seen, now) {
     for (const [icao, ent] of this.aircraftEntities) {
-      if (seen.has(icao)) continue;
+      if (seen.has(icao)) {
+        ent._missingSince = null;
+        continue;
+      }
       if (this.followIcao === icao) {
+        if (!this.userNavigated) {
+          if (ent._missingSince == null) {
+            ent._missingSince = now;
+            this._coastAircraft(ent, now);
+          }
+          if (now - ent._missingSince < 10000) continue;
+        }
         this.followIcao = null;
         this.viewer.trackedEntity = this.viewer.selectedEntity = undefined;
         document.getElementById("follow-hint").classList.remove("visible");
         this._notifyFollowChange();
+        const observer = this.lastData?.observer;
+        if (!this.userNavigated && observer) void this._flyHome(observer);
       }
       this.viewer.entities.remove(ent);
       this.aircraftEntities.delete(icao);
@@ -498,8 +506,70 @@ class CesiumGlobe {
     }
   }
 
+  _coastAircraft(ent, now) {
+    if (!ent._flight) return;
+    ent._flight = {anchor: ent._posProp.getValue(), at: now, last: now};
+    this._showFollowHint(ent.name + " · estimated");
+    this._animatePositions();
+  }
+
+  _advanceAircraft(ent, now) {
+    const f = ent._flight;
+    const dt = Math.max(0, Math.min(1, (now - f.last) / 1000));
+    f.last = Math.max(now, f.last);
+    const age = Math.max(0, (now - f.at) / 1000 - dt);
+    const pos = ent._posProp.getValue();
+    const frame = Cesium.Transforms.eastNorthUpToFixedFrame(pos);
+    const C = Cesium.Cartesian3;
+    const M = Cesium.Matrix4;
+    const local = M.multiplyByPoint(M.inverseTransformation(frame, new M()), f.anchor, new C());
+    const speed = ent._speed || 0;
+    const course = Cesium.Math.toRadians(ent._course ?? 0);
+    const east = Math.sin(course), north = Math.cos(course);
+    // Correct along-track error with speed, cross-track error with steering.
+    // Never slide a flying model sideways or pull it backwards to an old fix.
+    const along = local.x * east + local.y * north + speed * age;
+    const cross = local.x * north - local.y * east;
+    const correction = Cesium.Math.clamp(Math.atan2(cross, Math.max(100, speed * 6)), -.45, .45);
+    if (Number.isFinite(ent._course)) {
+      ent._trackDegrees = (ent._course + (speed > 2 ? Cesium.Math.toDegrees(correction) : 0) + 360) % 360;
+    }
+    const climb = ent._climb || 0;
+    const up = climb * Math.max(0, Math.min(1, (18 - age) / 6));
+    const vertical = up + Cesium.Math.clamp((local.z + climb * Math.min(age, 15)) / 4, -8, 8);
+    ent._vertical = (ent._vertical || 0) + (vertical - (ent._vertical || 0)) * (1 - Math.exp(-dt / .8));
+    SatTrackAircraft.orient(ent, pos, now);
+    const heading = Cesium.Math.toRadians(ent._displayHeading ?? 0);
+    const distance = Number.isFinite(ent._course)
+      ? dt * (speed + Cesium.Math.clamp(along / 5, -speed * .28, speed * .28)) : 0;
+    const height = Cesium.Cartographic.fromCartesian(pos).height;
+    const dz = Math.max(ent._floor - height, ent._vertical * dt);
+    const step = new C(distance * Math.sin(heading), distance * Math.cos(heading), dz);
+    if (!speed && ent._rotor) {
+      // A helicopter can move to a new hover point without a forward heading.
+      const weight = 1 - Math.exp(-dt / 1.4);
+      step.x = local.x * weight;
+      step.y = local.y * weight;
+    }
+    const next = M.multiplyByPoint(frame, step, new C());
+    setEntityPosition(ent, next);
+    if (this.followIcao === ent._icao && !this.userNavigated && now >= (ent._readoutAt || 0)) {
+      ent._readoutAt = now + 250;
+      const estimated = age >= 8 || ent._missingSince != null;
+      const rate = Math.round(ent._vertical * 196.85 / 10) * 10;
+      const courseText = Number.isFinite(ent._displayHeading) ? Math.round(ent._displayHeading) % 360 + "°" : "—";
+      this._showFollowHint([ent.name, courseText, Math.round(height * 3.28084).toLocaleString() + " ft",
+        (rate > 0 ? "+" : "") + rate + " ft/min", estimated ? "estimated" : ""].filter(Boolean).join(" · "));
+    }
+    return next;
+  }
+
   _positionTrail(ent, trail, pos) {
-    const tail = Cesium.Cartesian3.add(pos, ent._tailOffset, new Cesium.Cartesian3());
+    const heading = Cesium.Math.toRadians(ent._displayHeading ?? 0);
+    const offset = new Cesium.Cartesian3(-Math.sin(heading) * ent._trailLength,
+      -Math.cos(heading) * ent._trailLength, 0);
+    const tail = Cesium.Matrix4.multiplyByPoint(Cesium.Transforms.eastNorthUpToFixedFrame(pos),
+      offset, new Cesium.Cartesian3());
     setPolylinePositions(trail, [tail, pos]);
   }
 
@@ -509,14 +579,20 @@ class CesiumGlobe {
     requestAnimationFrame((now) => {
       this._animationPending = false;
       let moving = false;
-      for (const [icao, ent] of [...this.aircraftEntities, ...this.satEntities]) {
+      for (const [icao, ent] of this.aircraftEntities) {
+        if (!ent._flight) continue;
+        const limit = ent._missingSince != null ? 10000 : 60000;
+        if (now - ent._flight.at > limit) continue;
+        const pos = this._advanceAircraft(ent, now);
+        const trail = this.aircraftTrails.get(icao);
+        if (trail?.show) this._positionTrail(ent, trail, pos);
+        moving = true;
+      }
+      for (const ent of this.satEntities.values()) {
         const motion = ent._motion;
         if (!motion) continue;
         const t = Math.min(1, Math.max(0, (now - motion.now) / motion.duration));
-        const pos = Cesium.Cartesian3.lerp(motion.start, ent._destination, t, new Cesium.Cartesian3());
-        setEntityPosition(ent, pos);
-        const trail = this.aircraftTrails.get(icao);
-        if (trail?.show) this._positionTrail(ent, trail, pos);
+        setEntityPosition(ent, Cesium.Cartesian3.lerp(motion.start, ent._destination, t, new Cesium.Cartesian3()));
         if (t === 1) ent._motion = null;
         else moving = true;
       }
@@ -527,8 +603,68 @@ class CesiumGlobe {
     });
   }
 
+  _cancelApproach() {
+    if (this._approachFrame != null) cancelAnimationFrame(this._approachFrame);
+    this._approachFrame = null;
+  }
+
+  _flyToTarget(ent, offset) {
+    this._cancelApproach();
+    const {camera, scene} = this.viewer;
+    camera.cancelFlight();
+    const C = Cesium.Cartesian3;
+    const start = Cesium.Cartographic.fromCartesian(camera.positionWC);
+    const from = C.fromRadians(start.longitude, start.latitude, 0, Cesium.Ellipsoid.UNIT_SPHERE);
+    const distance = C.distance(camera.positionWC, ent._posProp.getValue());
+    const duration = Cesium.Math.clamp(850 + 475 * Math.log10(1 + distance / 1500), 850, 3200);
+    const initial = [camera.heading, camera.pitch, camera.roll];
+    const destination = new Cesium.Camera(scene);
+    let last = performance.now();
+    let t = 0;
+    const tick = now => {
+      if (this.userNavigated || !ent.show) return this._cancelApproach();
+      const target = ent._posProp.getValue();
+      // A delayed WebGL frame during terrain loading must not skip the flight.
+      t = Math.min(1, t + Cesium.Math.clamp((now - last) / duration, 0, .085));
+      last = now;
+      if (t >= 1) {
+        this._approachFrame = null;
+        camera.lookAt(target, offset);
+        camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+        scene.requestRender();
+        return;
+      }
+      // Recompute the endpoint every frame. A satellite can travel tens of
+      // kilometres during the flight, so a fixed destination would miss it.
+      destination.lookAt(target, offset);
+      destination.lookAtTransform(Cesium.Matrix4.IDENTITY);
+      const end = Cesium.Cartographic.fromCartesian(destination.positionWC);
+      const to = C.fromRadians(end.longitude, end.latitude, 0, Cesium.Ellipsoid.UNIT_SPHERE);
+      const arc = C.angleBetween(from, to);
+      const u = t * t * t * (10 + t * (6 * t - 15));
+      const axis = C.cross(from, to, new C());
+      if (C.magnitudeSquared(axis) < 1e-20) C.cross(from, C.mostOrthogonalAxis(from, axis), axis);
+      const rotation = Cesium.Quaternion.fromAxisAngle(axis, arc * u);
+      const radial = Cesium.Matrix3.multiplyByVector(Cesium.Matrix3.fromQuaternion(rotation), from, new C());
+      const lift = Math.min(4500000, arc * 6378137 * .32) * 4 * u * (1-u);
+      const height = start.height + (end.height - start.height) * u + lift;
+      const position = C.fromRadians(Math.atan2(radial.y, radial.x),
+        Math.atan2(radial.z, Math.hypot(radial.x, radial.y)), height);
+      const blend = (a, b) => a + Cesium.Math.negativePiToPi(b - a) * u;
+      const pitch = blend(initial[1], destination.pitch);
+      camera.setView({destination: position, orientation: {
+        heading: blend(initial[0], destination.heading),
+        pitch: pitch + (-1.32 - pitch) * 4 * u * (1-u) * Math.min(1, distance / 100000),
+        roll: blend(initial[2], destination.roll),
+      }});
+      scene.requestRender();
+      this._approachFrame = requestAnimationFrame(tick);
+    };
+    this._approachFrame = requestAnimationFrame(tick);
+  }
+
   _followSpacecraft() {
-    if (this.userNavigated || this.followNorad == null || !this._satOffset) return;
+    if (this._approachFrame != null || this.userNavigated || this.followNorad == null || !this._satOffset) return;
     const ent = this.satEntitiesByNorad.get(this.followNorad);
     if (!ent?.show) return;
     const camera = this.viewer.camera;
@@ -537,11 +673,11 @@ class CesiumGlobe {
   }
 
   _followAircraft() {
-    if (this.userNavigated || !this.followIcao || !this._airOffset) return;
+    if (this._approachFrame != null || this.userNavigated || !this.followIcao || !this._airOffset) return;
     const ent = this.aircraftEntities.get(this.followIcao);
     if (!ent?.show) return;
     // The last ADS-B fix can be kilometres ahead of the rendered aircraft.
-    // Look at exactly the same interpolated position the model uses.
+    // Look at exactly the same predicted position the model uses.
     const camera = this.viewer.camera;
     camera.lookAt(ent._posProp.getValue(), this._airOffset);
     camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
@@ -562,6 +698,7 @@ class CesiumGlobe {
   }
 
   clearFollow() {
+    this._cancelApproach();
     this.followNorad = null;
     this.followIcao = null;
     this.userNavigated = false;
@@ -578,6 +715,7 @@ class CesiumGlobe {
 
   async selectSatellite(norad, { follow = true } = {}) {
     await this._ensureReady();
+    this._cancelApproach();
     this.followNorad = norad;
     this.followIcao = null;
     this.userNavigated = !follow;
@@ -603,10 +741,9 @@ class CesiumGlobe {
         Cesium.Math.toRadians(-32), model.viewRange,
       );
       this.viewer.trackedEntity = this.viewer.selectedEntity = undefined;
-      this.viewer.camera.cancelFlight();
       this._satOffset = offset;
       this.userNavigated = false;
-      this._followSpacecraft();
+      this._flyToTarget(ent, offset);
       this._showFollowHint(model.name);
     }
     if (this.lastData) await this.update(this.lastData);
@@ -616,6 +753,7 @@ class CesiumGlobe {
 
   async selectAircraft(icao, { follow = true } = {}) {
     await this._ensureReady();
+    this._cancelApproach();
     this.followNorad = null;
     this.followIcao = icao;
     this._airOffset = null;
@@ -636,13 +774,12 @@ class CesiumGlobe {
       this._airMinRange = Math.max(14, length * 1.18);
       const range = Math.max(32, length * 2.65) * Math.max(1, 1 / aspect, aspect / 1.85);
       this._airOffset = new Cesium.HeadingPitchRange(
-        Cesium.Math.toRadians((ac.heading ?? 0) - 35), Cesium.Math.toRadians(-23), range,
+        Cesium.Math.toRadians((ent._displayHeading ?? ac.heading ?? 0) - 35), Cesium.Math.toRadians(-23), range,
       );
       this.viewer.trackedEntity = undefined;
       this.viewer.selectedEntity = undefined;
-      this.viewer.camera.cancelFlight();
       this.userNavigated = false;
-      this._followAircraft();
+      this._flyToTarget(ent, this._airOffset);
       this._showFollowHint(label);
     }
 
@@ -672,6 +809,7 @@ class CesiumGlobe {
   }
 
   async _flyHome(observer, duration = 1.4) {
+    this._cancelApproach();
     const { sphere, offset } = this._homeView(observer);
     await this.viewer.camera.flyToBoundingSphere(sphere, { offset, duration });
   }
@@ -701,6 +839,7 @@ class CesiumGlobe {
 
 class Dashboard {
   constructor() {
+    this.diagnostics = new AircraftDiagnostics();
     this.globe = new CesiumGlobe("cesiumContainer", {
       onEntityPick: ({ type, id }) => {
         if (type === "satellite") this._selectSat(id);
@@ -737,7 +876,9 @@ class Dashboard {
     this._renderPending = false;
     this._pendingData = null;
     this._autoFocusKey = null;
+    this._stationReturnPending = false;
 
+    this._view("passes");
     this._startClock();
     this.connect();
 
@@ -751,6 +892,8 @@ class Dashboard {
   }
 
   _view(view) {
+    this.view = view;
+    this._updateDiagnostics();
     document.querySelectorAll("[data-view]").forEach((button) =>
       button.setAttribute("aria-pressed", String(button.dataset.view === view)));
     document.querySelectorAll("[data-panel]").forEach((panel) => {
@@ -904,8 +1047,29 @@ class Dashboard {
     return w;
   }
 
+  _freshTracks(feed) {
+    if (!feed?.aircraft) return feed;
+    const now = performance.now();
+    const sampled = Date.parse(feed.updated_at) / 1000;
+    this._fixes ??= new Map();
+    const aircraft = [];
+    const seen = new Set();
+    for (const ac of feed.aircraft) {
+      seen.add(ac.icao);
+      const prior = this._fixes.get(ac.icao);
+      const key = [ac.lat, ac.lon, ac.alt_m, ac.position_ts].join("/");
+      const age = ac.position_ts && Number.isFinite(sampled) ? Math.max(0, sampled - ac.position_ts) : 0;
+      const at = prior?.key === key ? prior.at : now - age * 1000;
+      this._fixes.set(ac.icao, {key, at});
+      const fix_age_s = (now - at) / 1000;
+      if (fix_age_s < 60) aircraft.push({...ac, fix_age_s});
+    }
+    for (const id of this._fixes.keys()) if (!seen.has(id)) this._fixes.delete(id);
+    return {...feed, aircraft, count: aircraft.length, stale: feed.aircraft.length - aircraft.length};
+  }
+
   async _renderFrame(data) {
-    data = { ...data, watcher: this._stableWatcher(data.watcher) };
+    data = { ...data, watcher: this._stableWatcher(data.watcher), adsb: this._freshTracks(data.adsb) };
     this._renderTick += 1;
     const slow = this._renderTick === 1 || this._renderTick % 5 === 0;
     const { observer, watcher, schedule, satellites, telemetry, config, next_pass, adsb } = data;
@@ -936,17 +1100,19 @@ class Dashboard {
       this._renderLegend(satellites, adsb);
     }
     if (typeof SatTrackAircraft !== "undefined" &&
-        (this._renderTick === 1 || this._adsbAt !== adsb?.updated_at)) {
+        (this._renderTick === 1 || this._adsbAt !== adsb?.updated_at || this._adsbCount !== adsb?.count)) {
       this._adsbAt = adsb?.updated_at;
+      this._adsbCount = adsb?.count;
       this._renderAdsb(adsb, config);
     }
 
     await this.globe.update(data);
+    this._updateDiagnostics();
     if (!this._initialView && observer) {
       this._initialView = true;
-      if (!isLive) await this.globe.flyToObserver(observer);
+      if (phase !== "recording") await this.globe.flyToObserver(observer);
     }
-    this._syncRecordingFocus(watcher, satellites);
+    this._syncRecordingFocus(watcher, satellites, observer);
   }
 
   _passNorad(pass, satellites) {
@@ -988,15 +1154,21 @@ class Dashboard {
     }
   }
 
-  _syncRecordingFocus(watcher, satellites) {
+  _syncRecordingFocus(watcher, satellites, observer) {
     const phase = watcher?.phase;
-    const isLive = phase === "recording" || phase === "decoding";
-
-    if (!isLive) {
-      this._autoFocusKey = null;
+    if (phase !== "recording") {
+      // The watcher releases the SDR to ADS-B before offline decoding starts.
+      // A fast decode can finish between updates. Ignore connection losses.
+      if (this._stationReturnPending && observer &&
+          ["decoding", "handoff", "waiting", "idle"].includes(phase)) {
+        this._stationReturnPending = false;
+        this._autoFocusKey = null;
+        void this.globe.goHome(observer);
+      }
       return;
     }
 
+    this._stationReturnPending = true;
     const pass = watcher?.active_pass;
     if (!pass) return;
 
@@ -1140,6 +1312,7 @@ class Dashboard {
   }
 
   _selectSat(norad) {
+    this._view("passes");
     this.globe.selectSatellite(norad, { follow: true });
     this._syncFollowUi();
   }
@@ -1166,6 +1339,13 @@ class Dashboard {
       });
     }
     this._aircraftDetail(this.globe.lastData?.adsb?.aircraft?.find((a) => a.icao === icao));
+    this._updateDiagnostics();
+  }
+
+  _updateDiagnostics() {
+    const id = this.view === "aircraft" && this.globe.getFollowIcao();
+    const data = this.globe.lastData;
+    this.diagnostics.update(id, data?.adsb, data?.observer, this.globe.aircraftEntities?.get(id)?._climb);
   }
 
   _renderSatellites(sats) {
@@ -1226,7 +1406,10 @@ class Dashboard {
     const name = document.createElement("div");
     name.textContent = ac.model || (info.match === "type" ? info.name : "Unidentified aircraft");
     const source = document.createElement("small");
-    source.textContent = match + (info.match !== "type" ? " · " + info.name : "");
+    const entity = this.globe.aircraftEntities.get(ac.icao);
+    const rate = ac.vertical_speed_m_s ?? entity?._climb;
+    const climb = Number.isFinite(rate) ? " · " + (rate > 0 ? "+" : "") + Math.round(rate * 196.85) + " ft/min" : "";
+    source.textContent = match + (info.match !== "type" ? " · " + info.name : "") + climb;
     detail.replaceChildren(title, name, source);
   }
 
@@ -1261,7 +1444,8 @@ class Dashboard {
     } else if (adsb?.online && adsb.raw_devices > 0) {
       pill.textContent = `adsb 0`;
       pill.className = "pill adsb-pill live";
-      statusEl.textContent = `Kismet returned ${adsb.raw_devices} devices but none with a position lock${svcNote}`;
+      statusEl.textContent = adsb.stale ? "Waiting for recent aircraft positions" :
+        `Kismet returned ${adsb.raw_devices} devices but none with a position lock${svcNote}`;
     } else if (adsb?.online) {
       pill.textContent = "adsb 0";
       pill.className = "pill adsb-pill live";
@@ -1306,6 +1490,7 @@ class Dashboard {
         ac.alt_ft != null ? Math.round(ac.alt_ft).toLocaleString() + " ft" : "—",
         ac.speed_kts != null ? Math.round(ac.speed_kts) + " kt" : null,
         ac.heading != null ? Math.round(ac.heading) + "°" : null,
+        ac.fix_age_s >= 8 ? "est. " + Math.floor(ac.fix_age_s) + "s" : null,
       ].filter(Boolean).join(" · ");
       model.append(document.createElement("br"), meta);
       const type = document.createElement("span");
@@ -1359,6 +1544,101 @@ class Dashboard {
         ? `<span class="legend-item"><span class="legend-dot" style="background:#fbbf24"></span>ADS-B (${adsb.count})</span>`
         : `<span class="legend-item"><span class="legend-dot" style="background:#fbbf24"></span>ADS-B</span>`;
     el.innerHTML = satBits + adsbBit;
+  }
+}
+
+class AircraftDiagnostics {
+  constructor() {
+    this.pass = document.getElementById("monitor");
+    this.box = document.createElement("section");
+    this.box.hidden = true;
+    this.box.className = "monitor aircraft-rx";
+    this.box.setAttribute("aria-label", "Aircraft reception and flight data");
+    this.box.innerHTML = `
+      <header><span class="monitor-state">ADS-B</span><span class="heard"></span>
+        <button type="button" aria-label="Minimize diagnostics" aria-expanded="true">−</button></header>
+      <div class="monitor-info"><strong></strong><span class="type"></span></div>
+      <div class="rx-body">
+        <div class="rx-chart" role="img"></div>
+        <div class="rx-caption"><span></span><span></span></div>
+        <dl></dl>
+      </div>
+      <footer><span></span><span></span></footer>`;
+    this.pass.after(this.box);
+    this.toggle = this.box.querySelector("button");
+    this.toggle.onclick = () => this.collapse(!this.box.classList.contains("collapsed"));
+    this.chart = this.box.querySelector(".rx-chart");
+  }
+
+  collapse(value) {
+    this.box.classList.toggle("collapsed", value);
+    this.toggle.textContent = value ? "+" : "−";
+    this.toggle.setAttribute("aria-expanded", String(!value));
+    this.toggle.setAttribute("aria-label", (value ? "Expand" : "Minimize") + " diagnostics");
+  }
+
+  update(id, feed, station, climb) {
+    if (this.id !== id) {
+      this.id = id;
+      this.last = null;
+      this.collapse(false);
+    }
+    const current = id && feed?.aircraft?.find(a => a.icao === id);
+    if (current) this.last = current;
+    const ac = this.last;
+    this.box.hidden = !ac;
+    this.pass.classList.toggle("showing-aircraft", !!ac);
+    if (!ac) return;
+    const put = (selector, value) => { this.box.querySelector(selector).textContent = value; };
+    const rx = ac.reception || {};
+    const bins = rx.counts;
+    const age = rx.heard && rx.end ? Math.max(0, rx.end - rx.heard) : null;
+    const fmt = (n, unit) => Number.isFinite(n) ? Math.round(n).toLocaleString() + unit : "—";
+    put(".monitor-state", "ADS-B · " + (ac.callsign || id));
+    put(".heard", !current || feed.online === false ? "Contact lost" :
+      age != null ? "Heard " + age + "s ago" : "Fix " + fmt(ac.fix_age_s, "s ago"));
+    put("strong", ac.model || ac.type_code || "Aircraft");
+    put(".type", id);
+    const total = bins?.reduce((a, b) => a + b, 0);
+    const peak = bins ? Math.max(1, ...bins) : 1;
+    this.chart.replaceChildren();
+    if (bins) {
+      for (const [i, count] of bins.entries()) {
+        const bar = document.createElement("i");
+        bar.style.height = count ? count / peak * 100 + "%" : "0";
+        bar.title = (59 - i) + "s ago · " + count + " packets";
+        this.chart.append(bar);
+      }
+    } else this.chart.textContent = "Packet history unavailable";
+    this.chart.setAttribute("aria-label", bins ? total + " packets in 60 seconds" : this.chart.textContent);
+    put(".rx-caption span:first-child", "Packets / second · 60 s");
+    put(".rx-caption span:last-child", fmt(total, " received"));
+    let range;
+    if (station) {
+      const rad = Math.PI / 180;
+      const h = Math.sin((ac.lat - station.lat) * rad / 2) ** 2 +
+        Math.cos(station.lat * rad) * Math.cos(ac.lat * rad) * Math.sin((ac.lon - station.lon) * rad / 2) ** 2;
+      range = 6880.13 * Math.asin(Math.sqrt(Math.min(1, h)));
+    }
+    const rate = ac.vertical_speed_m_s ?? climb;
+    const fields = [
+      ["Altitude", fmt(ac.alt_ft, " ft")], ["Speed", fmt(ac.speed_kts, " kt")],
+      ["Track", fmt(ac.heading, "°")], ["Ground range", Number.isFinite(range) ? range.toFixed(1) + " NM" : "—"],
+      [ac.vertical_speed_m_s == null ? "Est. climb" : "Climb", fmt(rate * 196.85, " ft/min")],
+      rx.rssi != null || rx.dbm != null
+        ? ["Signal", rx.rssi != null ? fmt(rx.rssi, " RSSI") : fmt(rx.dbm, " dBm")]
+        : ["Total packets", fmt(rx.total, "")],
+    ];
+    this.box.querySelector("dl").replaceChildren(...fields.map(([label, value]) => {
+      const cell = document.createElement("div");
+      const dt = document.createElement("dt"), dd = document.createElement("dd");
+      dt.textContent = label;
+      dd.textContent = value;
+      cell.append(dt, dd);
+      return cell;
+    }));
+    put("footer span:first-child", ac.operator || ac.type_code || "ADS-B");
+    put("footer span:last-child", ac.lat.toFixed(4) + "°, " + ac.lon.toFixed(4) + "°");
   }
 }
 

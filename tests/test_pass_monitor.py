@@ -24,6 +24,32 @@ from sattrack.web.pass_monitor import PassMonitor, waveform
 
 
 class MonitorTests(unittest.TestCase):
+    def test_live_audio(self):
+        path = self.folder.with_suffix(".wav")
+        self.audio(path)
+        with patch("sattrack.web.pass_monitor.read_status", return_value=dict(self.status, backend="rtl_fm")) as status:
+            read = lambda cursor: self.monitor.audio(self.capture_id, cursor)
+            data, rate, cursor, signal = read(-1)
+            self.assertEqual((len(data), rate, cursor, signal), (11024, 11025, 22050, False))
+            self.assertIsNone(read(cursor))
+            with path.open("ab") as stream:
+                stream.write(b"\x01\x02")
+            self.assertEqual(read(cursor)[0], b"\x01\x02")
+            for change in (dict(phase="complete"), dict(capture_id="another"), dict(dry_run=True)):
+                status.return_value = dict(self.status, **change)
+                self.assertIsNone(read(-1))
+
+    def test_live_signal(self):
+        from sattrack.pass_image import SignalAudio
+        self.folder.mkdir(exist_ok=True)
+        with wave.open(str(self.folder / ".monitor.wav"), "wb") as stream:
+            audio = SignalAudio(stream, 256000)
+            audio.push((b"\x90\x80" * 16 + b"\xa0\x80" * 16) * 4096)
+            with patch("sattrack.web.pass_monitor.read_status", return_value=dict(self.status, backend="meteor_live")):
+                data, rate, _, signal = self.monitor.audio(self.capture_id, -1)
+                self.assertEqual((rate, signal), (16000, True))
+                self.assertTrue(any(data))
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

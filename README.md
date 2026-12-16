@@ -1,4 +1,4 @@
-# SatTrack v1.1.2
+# SatTrack v2.0.1
 
 Automated satellite ground station + live 3D dashboard. Tracks ISS, weather
 sats, and amateur radio birds, records passes with an RTL-SDR, and shows
@@ -49,13 +49,13 @@ sudo systemctl restart satwatch sattrack-serve
 curl -fsS http://127.0.0.1:8082/api/health
 ```
 
-Check for version `1.1.2` and reload the dashboard. Both services must see the
+Check for version `2.0.1` and reload the dashboard. Both services must see the
 same capture directory and `SATTRACK_DATA` directory. If the machine uses a
 different interpreter, install the dependencies there. Restarting the watcher
 during a recording can interrupt that pass.
 
 Run one watcher per receiver. Stop any older foreground `python run.py` or
-`python run.py watch` before starting the system services. Version 1.1.1
+`python run.py watch` before starting the system services. SatTrack
 holds a process lock in the shared data directory for the entire watcher
 session. Older processes do not honor it and can interrupt the receiver.
 
@@ -78,8 +78,23 @@ The installer preserves an existing proxy URL unless `KISMET_URL` overrides it.
 
 The lower-left monitor opens automatically when recording begins. Select
 the expand control or the image for a larger view. Escape restores it.
+The camera follows the satellite during recording and returns to Station
+view when the receiver is released to ADS-B, even while decoding continues.
 Minimizing lasts until the next recording. The latest completed image or
 waveform stays available between passes and after reloading the page.
+
+Live sound plays in the dashboard during recording. If the browser blocks
+autoplay, click **Sound off** to enable playback. Click again to mute future
+passes in this browser. FM and APRS play the receiver audio. **RF audio**
+on live Meteor passes is the audible variation in signal strength, which
+can sound like static even when image decoding works. Audio stops when
+recording ends.
+
+Selecting an aircraft replaces the pass preview with its reception and
+flight data. The bars show packets received each second over the last
+minute, with the most recent second on the right. Kismet supplies packet
+counts but may omit signal strength. In that case the panel shows the
+device's total packet count. Select Passes to restore the pass preview.
 
 * **Meteor LRPT** uses `rtl_sdr`, [meteor_demod](https://github.com/dbdexter-dev/meteor_demod)
   and [meteor_decode](https://github.com/dbdexter-dev/meteor_decode) in the default
@@ -167,12 +182,20 @@ and AMSAT's [AO-91](https://www.amsat.org/two-way-satellites/ao-91/),
 [SO-50](https://www.amsat.org/two-way-satellites/so-50-satellite-information/)
 and [AO-73](https://amsat-uk.org/wp-content/uploads/2015/07/s1p01funcubev09.pdf#page=6) references.
 
-Select an aircraft on the globe or in **Aircraft** to follow it. SatTrack
+Select an aircraft on the globe or in **Aircraft** to follow it. The camera
+flies toward the moving target. Select another aircraft or satellite during
+the flight to redirect it from the current view, or drag to release it. SatTrack
 uses the Kismet type designator, a local Mode S address lookup and recognizable
 model names. Aircraft are enlarged at map scale. Close views show model
 proportions in neutral paint. The details identify a type-specific model,
 family or category substitute, or generic substitute for unknown aircraft.
-Positions interpolate between received fixes and stop at the latest fix.
+SatTrack estimates movement from ground speed, track and successive fixes.
+The model steers toward corrections and banks into turns. Pitch approximates
+the flight path from vertical speed or altitude changes. Neither angle is
+measured aircraft attitude. Helicopters can hover. Estimates are marked after
+eight seconds, and positions expire after one minute. When a followed aircraft
+drops out, the camera follows its estimated path for ten more seconds before
+returning to Station view.
 
 The library includes 220 local GLB files, with 219 type-specific aircraft and
 a generic glider. Of these, 151 are original SatTrack display meshes and 69

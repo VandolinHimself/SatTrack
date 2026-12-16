@@ -351,8 +351,30 @@ def preview_images(
         thread.join(timeout=2)
 
 
+class SignalAudio:
+    """Audible amplitude envelope of digital LRPT, independent of packet lock."""
+    def __init__(self, stream, rate):
+        self.stream = stream
+        self.factor = max(1, round(rate / 16000))
+        self.pending = b""
+        stream.setparams((1, 2, round(rate / self.factor), 0, "NONE", "NONE"))
+
+    def push(self, raw):
+        import numpy as np
+        raw = self.pending + raw
+        width = self.factor * 2
+        size = len(raw) // width * width
+        self.pending = raw[size:]
+        if not size:
+            return
+        iq = (np.frombuffer(raw, dtype=np.uint8, count=size).astype("f") - 127.5).view("F")
+        envelope = np.abs(iq).reshape(-1, self.factor).mean(axis=1)
+        pcm = np.clip((envelope - envelope.mean()) * 1200, -32767, 32767)
+        self.stream.writeframesraw(pcm.astype("<i2").tobytes())
+
+
 def _relay_iq(receiver, inputs, output: Path, deadline: float, splitter=None,
-              excerpts=()) -> None:
+              excerpts=(), audio=None) -> None:
     """Feed the demodulator without accumulating raw IQ. Linux SDRs only."""
     from .radio_waterfall import HISTORY, add_row
 
@@ -377,6 +399,12 @@ def _relay_iq(receiver, inputs, output: Path, deadline: float, splitter=None,
                 log.debug("Unable to publish live IQ: %s", exc)
             last_sample = time.monotonic()
         streams = splitter.split(data) if splitter else (data,)
+        if audio:
+            try:
+                audio.push(streams[0])
+            except Exception as exc:
+                log.warning("Signal audio disabled: %s", exc)
+                audio = None
         # Keep a short, continuous section near the middle of a pass so a
         # different symbol rate can be tested after the SDR has been released.
         # Never block an SDR read on a second disk writer.
@@ -473,7 +501,23 @@ def record_meteor(
         with preview_images(symbols, out, command, alternate=alternate,
                             on_select=lambda p: publish([], channels[p])) as selected:
             excerpts = [bytearray() for _ in channels] if splitter and mode == "oqpsk" else []
-            _relay_iq(radio.stdout, [d.stdin for d in decoders], out, deadline, splitter, excerpts)
+            with contextlib.ExitStack() as sound:
+                audio = None
+                path = out / ".monitor.wav"
+                try:
+                    path.unlink(missing_ok=True)
+                    handle = sound.enter_context(path.open("xb"))
+                    audio = SignalAudio(sound.enter_context(wave.open(handle, "wb")), rate)
+                except OSError as exc:
+                    log.warning("Signal audio unavailable: %s", exc)
+                try:
+                    _relay_iq(radio.stdout, [d.stdin for d in decoders], out, deadline, splitter, excerpts, audio)
+                finally:
+                    if audio:
+                        with contextlib.suppress(OSError, wave.Error):
+                            sound.close()
+                        with contextlib.suppress(OSError):
+                            path.unlink(missing_ok=True)
             _stop(radio)
             for decoder in decoders:
                 decoder.stdin.close()

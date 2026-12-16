@@ -330,7 +330,51 @@ globalThis.SatTrackAircraft = (() => {
     return { ...models.get(code), match };
   }
 
-  function update(entity, ac, position, selected) {
+  const rotor = new Set("A119 AS50 B06 B407 B412 B429 B505 EC30 EC35 EC45 G2CA H500 R22 R44 R66".split(" "));
+  const clamp = (v, limit) => Math.max(-limit, Math.min(limit, v));
+  const angle = (a, b) => ((a - b + 540) % 360) - 180;
+
+  // Estimate velocity only from independent fixes, never from animation frames.
+  function measure(ent, ac, now, ground) {
+    const prev = ent._fix;
+    const stamp = ac.position_ts || now / 1000;
+    const moved = !prev || prev.lat !== ac.lat || prev.lon !== ac.lon;
+    const fresh = moved || prev.alt !== ac.alt_m || (ac.position_ts && stamp > prev.stamp);
+    const heli = ac.type_class?.startsWith("H") || rotor.has(resolve(ac).code);
+    const airborne = ac.alt_m > ground + 35;
+    let speed = ac.speed_m_s ?? (Number.isFinite(ac.speed_kts) ? ac.speed_kts * .514444 : null);
+    let course = ac.heading;
+    const dt = prev ? stamp - prev.stamp : 0;
+    let vertical = ac.vertical_speed_m_s;
+    if (!Number.isFinite(vertical) && Number.isFinite(ac.vertical_rate_fpm)) vertical = ac.vertical_rate_fpm * .00508;
+    if (prev && dt >= .4 && dt < 90 && fresh) {
+      const east = (ac.lon - prev.lon) * 111320 * Math.cos(ac.lat * Math.PI / 180);
+      const north = (ac.lat - prev.lat) * 111132;
+      const distance = Math.hypot(east, north);
+      if (distance > 8 && distance / dt < 400) {
+        const bearing = (Math.atan2(east, north) * 180 / Math.PI + 360) % 360;
+        if (!Number.isFinite(course) || Math.abs(angle(course, bearing)) > 40) course = bearing;
+        if (!(speed > 0) && !(heli && speed === 0)) speed = distance / dt;
+        ent._bearing = bearing;
+      }
+      if (!Number.isFinite(vertical) && Number.isFinite(ac.alt_m) && Number.isFinite(prev.alt)) {
+        const measured = (ac.alt_m - prev.alt) / dt;
+        if (Math.abs(measured) <= 45) vertical = measured;
+      }
+    }
+    if (fresh) ent._fix = {lat: ac.lat, lon: ac.lon, alt: ac.alt_m, stamp, now};
+    if (course === 0 && Number.isFinite(ent._bearing) && Math.abs(angle(0, ent._bearing)) > 40)
+      course = ent._bearing;
+    if (Number.isFinite(vertical) && (fresh || Number.isFinite(ac.vertical_speed_m_s))) {
+      ent._climb = clamp(vertical, 35);
+    }
+    ent._rotor = heli;
+    if (speed > 0 || (speed === 0 && (heli || !airborne))) ent._speed = speed;
+    ent._course = Number.isFinite(course) ? course : ent._bearing ?? ent._course;
+    return fresh;
+  }
+
+  function update(entity, ac, position, selected, now = performance.now()) {
     const model = resolve(ac);
     if (entity._airframe !== model.code) {
       entity._airframe = model.code;
@@ -347,15 +391,42 @@ globalThis.SatTrackAircraft = (() => {
       entity.model.silhouetteColor = Cesium.Color.fromCssColorString(selected ? "#63e5ff" : "#deefff");
       entity.model.silhouetteSize = selected ? 1.5 : .65;
     }
-    // Cesium maps glTF +Z to local east (+X). Our noses face -Z (west),
-    // so turning clockwise by 90° puts them on true north at a reported 000°.
-    if (Number.isFinite(ac.heading)) entity._trackDegrees = ac.heading;
-    const heading = Cesium.Math.toRadians((entity._trackDegrees ?? 0) + 90);
-    entity.orientation = Cesium.Transforms.headingPitchRollQuaternion(
-      position, new Cesium.HeadingPitchRoll(heading, 0, 0),
-    );
+    if (Number.isFinite(ac.heading)) {
+      entity._trackDegrees = ac.heading;
+      entity._displayHeading ??= ac.heading;
+    }
+    if (!entity._flight) orient(entity, position, now);
     return model;
   }
 
-  return Object.freeze({ resolve, update });
+  function orient(entity, position, now) {
+    const target = entity._trackDegrees ?? 0;
+    const current = entity._displayHeading ?? target;
+    const delta = angle(target, current);
+    const dt = Math.max(0, Math.min(1, (now - (entity._attitudeTime ?? now)) / 1000));
+    entity._attitudeTime = now;
+    const speed = Math.max(0, entity._speed || 0);
+    const limit = Math.min(35, Math.max(5, 450 / Math.max(speed, 1)));
+    const step = Math.sign(delta) * Math.min(Math.abs(delta) * (1 - Math.exp(-dt / .65)), limit * dt);
+    const remaining = Math.abs(delta - step);
+    if (entity._trackDegrees != null) {
+      entity._displayHeading = remaining < .02 ? target : (current + step + 360) % 360;
+    }
+    // Approximate coordinated bank from ground speed and angular velocity.
+    // The model nose is -X, so negative Cesium roll lowers the right wing.
+    const rate = dt ? Cesium.Math.toRadians(step / dt) : 0;
+    const bank = speed < 18 ? 0 : -clamp(Math.atan(speed * rate / 9.81), .52);
+    const previous = entity._bank ?? 0;
+    entity._bank = previous + (bank - previous) * (1 - Math.exp(-dt / .55));
+    const pitch = speed < 8 || entity._rotor ? 0 : clamp(Math.atan2(entity._vertical || 0, speed), .31);
+    entity._pitch = (entity._pitch || 0) + (pitch - (entity._pitch || 0)) * (1 - Math.exp(-dt / .9));
+    entity._turning = remaining >= .02 || Math.abs(entity._bank) > .001 || Math.abs(pitch - entity._pitch) > .0001;
+    if (!entity._turning) entity._bank = 0;
+    const heading = Cesium.Math.toRadians((entity._displayHeading ?? 0) + 90);
+    entity.orientation = Cesium.Transforms.headingPitchRollQuaternion(
+      position, new Cesium.HeadingPitchRoll(heading, -entity._pitch, entity._bank),
+    );
+  }
+
+  return Object.freeze({ resolve, update, orient, measure });
 })();

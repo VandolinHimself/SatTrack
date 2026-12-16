@@ -9,6 +9,27 @@ class PassMonitor {
     this.canvas = this.el("wave");
     this.image = this.el("image");
     this.progress = this.panel.querySelector(".monitor-progress");
+    this.sound = document.createElement("button");
+    this.sound.type = "button";
+    this.sound.id = "monitor-sound";
+    this.sound.style.cssText = "width:auto;font-size:11px;white-space:nowrap";
+    this.el("expand").before(this.sound);
+    this.muted = false;
+    try { this.muted = localStorage.getItem("sattrack-muted") === "yes"; } catch {}
+    this.sound.onclick = () => {
+      this.muted = !this.muted && this.context?.state === "running";
+      try { localStorage.setItem("sattrack-muted", this.muted ? "yes" : "no"); } catch {}
+      if (this.muted) this.stopAudio();
+      else this.enableAudio();
+      this.soundLabel();
+    };
+    const unlock = event => {
+      if (!this.muted && !this.sound.contains(event.target) && this.context?.state !== "running")
+        this.enableAudio();
+    };
+    document.addEventListener("pointerdown", unlock);
+    document.addEventListener("keydown", unlock);
+    this.soundLabel();
     this.el("toggle").onclick = () => this.resize(!this.collapsed, false);
     this.el("expand").onclick = () => this.resize(false, !this.expanded);
     this.image.onclick = () => this.resize(false, !this.expanded);
@@ -21,6 +42,87 @@ class PassMonitor {
       if (!document.hidden) this.poll();
     });
     this.poll();
+  }
+
+  soundLabel() {
+    const enabled = !this.muted && this.context?.state === "running";
+    this.sound.textContent = !enabled ? "Sound off" : this.audioKind === "signal" ? "RF audio" :
+      this.audioKind === "radio" ? "Sound on" : "Sound ready";
+    this.sound.title = enabled ? "Mute live pass audio" : "Enable live pass audio";
+    this.sound.setAttribute("aria-pressed", String(enabled));
+  }
+
+  enableAudio() {
+    if (!window.AudioContext) return;
+    if (!this.context) {
+      this.context = new AudioContext();
+      this.gain = this.context.createGain();
+      this.gain.gain.value = .35;
+      this.gain.connect(this.context.destination);
+      this.context.onstatechange = () => {
+        this.soundLabel();
+        this.syncAudio();
+      };
+    }
+    this.context.resume().then(() => this.syncAudio()).catch(() => this.soundLabel());
+  }
+
+  stopAudio() {
+    this.playback?.abort();
+    this.playback = null;
+    this.audioKind = null;
+    for (const source of this.sources || []) source.stop();
+    this.sources = new Set();
+    this.soundLabel();
+  }
+
+  syncAudio() {
+    const id = this.pass?.phase === "recording" ? this.pass.id : null;
+    if (!id || this.muted || this.context?.state !== "running") {
+      if (this.playback) this.stopAudio();
+      return;
+    }
+    if (this.playback && this.audioId === id) return;
+    this.stopAudio();
+    this.audioId = id;
+    this.playback = new AbortController();
+    void this.listen(id, this.playback.signal);
+  }
+
+  async listen(id, signal) {
+    const ctx = this.context;
+    let cursor = -1, next = 0;
+    while (!signal.aborted) {
+      let delay = 180;
+      try {
+        const response = await fetch("/api/monitor/audio/" + encodeURIComponent(id) + "?cursor=" + cursor,
+          {cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(4000)])});
+        if (!response.ok) throw new Error(response.status);
+        if (response.status !== 204) {
+          const samples = new Int16Array(await response.arrayBuffer());
+          if (signal.aborted) return;
+          const buffer = ctx.createBuffer(1, samples.length, Number(response.headers.get("X-Sample-Rate")));
+          const channel = buffer.getChannelData(0);
+          for (let i = 0; i < samples.length; i++) channel[i] = samples[i] / 32768;
+          const source = ctx.createBufferSource();
+          source.buffer = buffer;
+          source.connect(this.gain);
+          this.sources.add(source);
+          source.onended = () => this.sources.delete(source);
+          if (next < ctx.currentTime) next = ctx.currentTime + .38;
+          source.start(next);
+          next += buffer.duration;
+          cursor = Number(response.headers.get("X-Audio-Cursor"));
+          this.audioKind = response.headers.get("X-Audio-Source");
+          this.soundLabel();
+        }
+      } catch {
+        if (signal.aborted) return;
+        this.sound.textContent = "Audio offline";
+        delay = 2000;
+      }
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
   }
 
   resize(collapsed, expanded) {
@@ -42,7 +144,7 @@ class PassMonitor {
   async poll() {
     if (this.busy) return;
     clearTimeout(this.timer);
-    if (document.hidden) return;
+    if (document.hidden && !this.playback) return;
     this.busy = true;
     let delay = 3000;
     try {
@@ -69,9 +171,12 @@ class PassMonitor {
         this.render(pass);
         if (pass.phase !== "complete") delay = pass.image || this.collapsed ? 1000 : 320;
       } else {
+        this.stopAudio();
+        this.pass = null;
         this.panel.hidden = true;
       }
     } catch {
+      this.stopAudio();
       if (!this.panel.hidden) {
         this.panel.dataset.phase = "offline";
         this.el("state").textContent = "Feed paused";
@@ -86,6 +191,8 @@ class PassMonitor {
     const changed = this.pass?.id !== pass.id;
     const previous = this.pass;
     this.pass = pass;
+    if (pass.phase === "recording" && !this.muted && !this.context) this.enableAudio();
+    this.syncAudio();
     if (changed) {
       this.revision = this.loading = null;
       this.image.removeAttribute("src");

@@ -49,9 +49,13 @@ def _public_base_url(request: Request) -> str:
 
 
 def _render_index(request: Request) -> str:
+    # Refresh script URLs even when static files are updated between PM2 restarts.
+    assets = [*STATIC_DIR.glob("js/*.js"), *STATIC_DIR.glob("css/*.css")]
+    revision = max((p.stat().st_mtime_ns for p in assets), default=0)
     return (
         _INDEX_HTML.replace("__SITE_URL__", _public_base_url(request))
         .replace("__APP_TITLE__", _app_title())
+        .replace("?v=__APP_VERSION__", f"?v={__version__}-{revision}")
         .replace("__APP_VERSION__", __version__)
     )
 
@@ -95,7 +99,7 @@ class DashboardHub:
     TRACKS_TTL = 45.0
     SCHEDULE_TTL = 30.0
     TELEMETRY_TTL = 10.0
-    ADSB_TTL = 4.0
+    ADSB_TTL = 2.0
 
     def __init__(self, config: Config) -> None:
         self.config = config
@@ -384,6 +388,17 @@ def create_app(config_path: Optional[str] = None) -> FastAPI:
     def api_monitor():
         return JSONResponse(monitor.snapshot(), headers={"Cache-Control": "no-store"})
 
+    @app.get("/api/monitor/audio/{capture_id}")
+    def api_monitor_audio(capture_id: str, cursor: int = Query(-1, ge=-1)):
+        chunk = monitor.audio(capture_id, cursor)
+        headers = {"Cache-Control": "private, no-store"}
+        if not chunk:
+            return Response(status_code=204, headers=headers)
+        pcm, rate, end, signal = chunk
+        headers.update({"X-Sample-Rate": str(rate), "X-Audio-Cursor": str(end),
+                        "X-Audio-Source": "signal" if signal else "radio"})
+        return Response(pcm, media_type="application/octet-stream", headers=headers)
+
     @app.get("/api/monitor/image/{revision}")
     def api_monitor_image(revision: str):
         frame = monitor.image(revision)
@@ -502,7 +517,7 @@ def create_app(config_path: Optional[str] = None) -> FastAPI:
 
     @app.get("/")
     async def index(request: Request):
-        return HTMLResponse(_render_index(request))
+        return HTMLResponse(_render_index(request), headers={"Cache-Control": "no-cache"})
 
     return app
 

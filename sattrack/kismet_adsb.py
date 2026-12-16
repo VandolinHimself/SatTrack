@@ -74,15 +74,21 @@ class Aircraft:
     type_source: Optional[str] = None
     type_class: Optional[str] = None
     wake_category: Optional[str] = None
+    position_ts: Optional[float] = None
+    vertical_speed_m_s: Optional[float] = None
+    reception: Optional[dict] = None
 
     def to_dict(self) -> dict:
         return {
             "icao": self.icao,
+            "reception": self.reception,
             "callsign": self.callsign,
             "lat": round(self.lat, 5),
             "lon": round(self.lon, 5),
             "alt_m": round(self.alt_m, 1),
             "alt_ft": round(self.alt_m * 3.28084),
+            "position_ts": self.position_ts,
+            "vertical_speed_m_s": self.vertical_speed_m_s,
             "heading": round(self.heading, 1) if self.heading is not None else None,
             "speed_m_s": round(self.speed_m_s, 1) if self.speed_m_s is not None else None,
             "speed_kts": round(self.speed_m_s * 1.94384, 1) if self.speed_m_s is not None else None,
@@ -305,7 +311,39 @@ def _parse_device(dev: dict) -> Optional[Aircraft]:
     if any(v is not None and not math.isfinite(v) for v in (alt_m, heading, speed)):
         return None
 
+    def number(value):
+        try:
+            n = float(value)
+            return n if math.isfinite(n) else None
+        except (ValueError, TypeError):
+            return None
+
+    # CPR position timestamps are distinct from a later callsign/velocity packet.
+    stamp = max(number(adsb.get("adsb.device." + side + "_ts")) or 0
+                for side in ("even", "odd"))
+    vertical = number(_dig(adsb, "adsb.device.vertical_speed_m_s", "vertical_speed_m_s"))
+    if vertical is None:
+        fpm = number(_dig(adsb, "adsb.device.vertical_rate_fpm", "vertical_rate_fpm", "baro_rate", "geom_rate"))
+        if fpm is not None:
+            vertical = fpm * 0.3048 / 60
+    base = "kismet.device.base."
+    rrd = _dig(dev, base + "packets.rrd")
+    bins = _dig(rrd, "kismet.common.rrd.minute_vec")
+    end = number(_dig(rrd, "kismet.common.rrd.last_time"))
+    reception = {"total": number(_dig(dev, base + "packets.total")),
+                 "heard": number(_dig(dev, base + "last_time"))}
+    if end and isinstance(bins, list) and len(bins) == 60:
+        # Kismet indexes the circular counter by Unix second modulo 60.
+        reception["counts"] = [max(0, int(number(bins[t % 60]) or 0))
+                               for t in range(int(end) - 59, int(end) + 1)]
+        reception["end"] = int(end)
+    signal = _dig(dev, base + "signal")
+    unit = _dig(signal, "kismet.common.signal.type")
+    strength = number(_dig(signal, "kismet.common.signal.last_signal"))
+    if unit in ("dbm", "rssi") and strength is not None:
+        reception[unit] = strength
     return Aircraft(
+        reception=reception,
         icao=str(icao).upper(),
         callsign=callsign,
         lat=lat,
@@ -313,6 +351,8 @@ def _parse_device(dev: dict) -> Optional[Aircraft]:
         alt_m=float(alt_m or 0),
         heading=heading,
         speed_m_s=speed,
+        position_ts=stamp or number(dev.get("kismet.device.base.last_time")),
+        vertical_speed_m_s=vertical,
         model=model or None,
         operator=operator or None,
         type_code=info.code,
