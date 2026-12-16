@@ -1,0 +1,12 @@
+Contains information from the Mictronics Aircraft Database, made available
+under the Open Data Commons Attribution License (ODC-By) 1.0.
+https://github.com/Mictronics/aircraft-database
+https://opendatacommons.org/licenses/by/1-0/
+
+Source export 536 from https://raw.githubusercontent.com/Mictronics/aircraft-database/main/indexedDB.zip
+SHA-256 fd73613bdf46956a2099edf2607fda68bbb5e32d44eb87a78ce825893b1afe67
+
+SatTrack retains 2,793 type descriptions and 440,024 address-to-type mappings.
+Only aircraft with a known type are indexed. No registration or owner fields
+are retained. Refresh with python scripts/update_aircraft_registry.py and
+restart the dashboard to reload the index.

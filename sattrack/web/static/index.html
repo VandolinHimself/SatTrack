@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>__APP_TITLE__ — Live Ground Station</title>
+  <meta name="description" content="Real-time satellite tracking, pass prediction, RTL-SDR capture telemetry, and ADS-B aircraft monitoring from an automated ground station. Watch ISS, weather satellites, and amateur radio birds live on a 3D globe." />
+  <meta name="application-name" content="__APP_TITLE__" />
+  <meta name="theme-color" content="#070b14" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="__SITE_URL__/" />
+  <link rel="icon" type="image/png" href="/your-logo.png" />
+  <link rel="apple-touch-icon" href="/your-logo.png" />
+  <link rel="manifest" href="/static/site.webmanifest" />
+  <meta property="og:type" content="website" />
+  <meta property="fb:app_id" content="966242223397117" />
+  <meta property="og:site_name" content="__APP_TITLE__" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="__APP_TITLE__ — Live Ground Station" />
+  <meta property="og:description" content="Real-time satellite tracking, pass prediction, RTL-SDR capture telemetry, and ADS-B aircraft monitoring from an automated ground station. Watch ISS, weather satellites, and amateur radio birds live on a 3D globe." />
+  <meta property="og:url" content="__SITE_URL__/" />
+  <meta property="og:image" content="__SITE_URL__/static/images/og-image.png" />
+  <meta property="og:image:secure_url" content="__SITE_URL__/static/images/og-image.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="__APP_TITLE__ live ground station — satellite and aircraft tracking dashboard" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="__APP_TITLE__ — Live Ground Station" />
+  <meta name="twitter:description" content="Real-time satellite tracking, pass prediction, RTL-SDR capture telemetry, and ADS-B aircraft monitoring from an automated ground station." />
+  <meta name="twitter:image" content="__SITE_URL__/static/images/og-image.png" />
+  <meta name="twitter:image:alt" content="__APP_TITLE__ live ground station — satellite and aircraft tracking dashboard" />
+  <meta name="apple-mobile-web-app-title" content="SatTrack" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.115/Build/Cesium/Widgets/widgets.css" />
+  <link rel="stylesheet" href="/static/css/style.css?v=__APP_VERSION__" />
+  <script>
+    window.CESIUM_BASE_URL = "https://cdn.jsdelivr.net/npm/cesium@1.115/Build/Cesium/";
+  </script>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <img class="logo" src="/your-logo.png" alt="SatTrack" />
+        <div>
+          <h1>SatTrack <span>v__APP_VERSION__</span></h1>
+          <p class="subtitle" id="observer-name">Ground station</p>
+        </div>
+      </div>
+      <div class="topbar-status">
+        <span class="pill" id="conn-pill">connecting</span>
+        <button type="button" class="pill adsb-pill" id="adsb-pill" title="Show aircraft">adsb —</button>
+        <span class="pill phase" id="phase-pill">—</span>
+        <span class="clock" id="utc-clock">—</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="globe-panel">
+        <div id="cesiumContainer"></div>
+        <div class="map-tools" aria-label="Globe controls">
+          <button type="button" id="globe-home-btn" title="Return to the ground station" aria-label="Return to ground station">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg>Station
+          </button>
+          <button type="button" id="globe-world-btn" title="View the whole Earth" aria-label="View the whole Earth">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>Earth
+          </button>
+          <button type="button" id="globe-light-btn" aria-pressed="false" title="Toggle solar lighting" aria-label="Solar lighting">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+          </button>
+        </div>
+        <section id="monitor" class="monitor" aria-label="Pass monitor" hidden>
+          <header>
+            <span class="monitor-state" id="monitor-state"></span>
+            <span id="monitor-time"></span>
+            <button type="button" id="monitor-expand" title="Expand preview" aria-label="Expand preview" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+            </button>
+            <button type="button" id="monitor-toggle" title="Minimize preview" aria-label="Minimize preview" aria-expanded="true">
+              <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>
+            </button>
+          </header>
+          <div class="monitor-info">
+            <strong id="monitor-name"></strong>
+            <span id="monitor-frequency"></span>
+          </div>
+          <div class="monitor-scope">
+            <canvas id="monitor-wave" hidden aria-label="Recording amplitude over time"></canvas>
+            <img id="monitor-image" alt="" hidden />
+            <span id="monitor-message" role="status"></span>
+            <div class="monitor-progress" hidden><span></span></div>
+          </div>
+          <footer><span id="monitor-source"></span><span id="monitor-detail"></span></footer>
+        </section>
+        <div class="globe-overlay">
+          <div class="observer-label" id="observer-label">Ground station</div>
+          <div class="reticle-label" id="reticle-label">Next target</div>
+          <div class="follow-hint" id="follow-hint">Following — drag globe to free view</div>
+        </div>
+        <div class="legend" id="legend"></div>
+        <div id="map-source" role="status"></div>
+      </section>
+
+      <aside class="sidebar">
+        <nav class="view-tabs" aria-label="Station panels">
+          <button type="button" data-view="passes" aria-pressed="true">Passes</button>
+          <button type="button" data-view="aircraft" aria-pressed="false">Aircraft</button>
+          <button type="button" data-view="history" aria-pressed="false">History</button>
+          <a href="/archive" class="archive-link" target="_blank" rel="noopener" title="Open pass images and replays in a new tab">Archive ↗</a>
+        </nav>
+        <article class="card status-card" id="status-card" data-panel="passes">
+          <h2>Live status</h2>
+          <p class="status-message" id="status-message">Waiting for data…</p>
+          <div class="recording-progress-wrap" id="recording-progress-wrap" hidden>
+            <div class="recording-progress-label" id="recording-progress-label"></div>
+            <div class="recording-progress-track">
+              <div class="recording-progress-bar" id="recording-progress-bar"></div>
+            </div>
+          </div>
+          <div class="metrics-row" id="status-metrics"></div>
+        </article>
+
+        <article class="card" id="spacecraft" data-panel="passes">
+          <h2>Spacecraft · 3D <small>Select to follow</small></h2>
+          <div class="sat-list" id="sat-list"></div>
+        </article>
+
+        <article class="card" id="next-pass-card" data-panel="passes">
+          <h2>Next pass</h2>
+          <div id="next-pass">—</div>
+        </article>
+
+        <article class="card" data-panel="passes">
+          <h2>Schedule</h2>
+          <div class="schedule-list" id="schedule-list"></div>
+        </article>
+
+        <article class="card" data-panel="aircraft" hidden>
+          <h2>ADS-B aircraft <a class="card-link" id="kismet-map-link" href="#" target="_blank" rel="noopener">Kismet map ↗</a></h2>
+          <div id="adsb-status" class="adsb-status">Waiting for Kismet…</div>
+          <div class="aircraft-detail" id="aircraft-detail" hidden></div>
+          <div class="aircraft-list" id="aircraft-list"></div>
+          <p class="aircraft-credits">
+            Aircraft types © <a href="https://github.com/Mictronics/aircraft-database" target="_blank" rel="noopener">Mictronics</a> ·
+            <a href="https://opendatacommons.org/licenses/by/1-0/" target="_blank" rel="noopener">ODC-By 1.0</a> ·
+            <a href="/static/aircraft/NOTICE.txt" target="_blank" rel="noopener">3D model credits</a>
+          </p>
+        </article>
+
+        <article class="card" data-panel="history" hidden>
+          <h2>Telemetry</h2>
+          <div class="telemetry-stats" id="telemetry-stats"></div>
+          <h3 class="subhead">Recent captures</h3>
+          <div class="capture-list" id="capture-list"></div>
+        </article>
+      </aside>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/cesium@1.115/Build/Cesium/Cesium.js"></script>
+  <script src="/static/js/earth.js?v=__APP_VERSION__"></script>
+  <script src="/static/js/aircraft-models.js?v=__APP_VERSION__"></script>
+  <script src="/static/js/satellite-models.js?v=__APP_VERSION__"></script>
+  <script src="/static/js/pass-monitor.js?v=__APP_VERSION__"></script>
+  <script src="/static/js/app.js?v=__APP_VERSION__"></script>
+</body>
+</html>

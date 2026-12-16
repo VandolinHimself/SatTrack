@@ -1,0 +1,669 @@
+{
+  "C172": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_c172-09c97614.glb",
+    "copyright": [
+      "me",
+      "Torsten Dreyer",
+      "Joshua Murphy",
+      "Karel Klimeš"
+    ],
+    "length": 7.71,
+    "license": "GPL-2.0-only",
+    "sha256": "09c97614b8f9214232b79686df386895fce310e897351445de25491ed884e483"
+  },
+  "PA18": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_pa18-9365910d.glb",
+    "copyright": [
+      "Torsten Dreyer",
+      "Joshua Murphy"
+    ],
+    "length": 6.73,
+    "license": "GPL-2.0-only",
+    "sha256": "9365910d9e7cc208d3b5cb7d94affb36204245cb4ee98b11aa7d6946caacb280"
+  },
+  "C182": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_c182-d92c29ce.glb",
+    "copyright": [
+      "Torsten Dreyer",
+      "Richard Harrison",
+      "Joshua Murphy"
+    ],
+    "length": 8.57,
+    "license": "GPL-2.0-only",
+    "sha256": "d92c29ce3c28225cd52ca5a8f0b22e2db900086f404aad96e949c73f47f6d641"
+  },
+  "C208": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_c208-33d69526.glb",
+    "copyright": [
+      "Torsten Dreyer",
+      "Joshua Murphy"
+    ],
+    "length": 12.6,
+    "license": "GPL-2.0-only",
+    "sha256": "33d69526f19dfa9ad7251f538940206c1af324b4e6719417f6614bb853a997d7"
+  },
+  "P28A": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_pa28-ed739c11.glb",
+    "copyright": [
+      "David Megginson, modified for AI use Brett Harrison",
+      "Torsten Dreyer",
+      "Joshua Murphy",
+      "Karel Klimeš"
+    ],
+    "length": 6.97,
+    "license": "GPL-2.0-only",
+    "sha256": "ed739c1133835113ccb35e81e56241c1948dcfcd14fe7f940f76af3ffc090f34"
+  },
+  "DR40": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_dr40-048b5858.glb",
+    "copyright": [
+      "Torsten Dreyer",
+      "Joshua Murphy"
+    ],
+    "length": 6.96,
+    "license": "GPL-2.0-only",
+    "sha256": "048b58584444071349d7fc9a7ef9a2b8b0ce5b023a74b2446161144d86e1aff8"
+  },
+  "DA42": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_da42-ae59287c.glb",
+    "copyright": [
+      "Torsten Dreyer",
+      "Joshua Murphy"
+    ],
+    "length": 8.55,
+    "license": "GPL-2.0-only",
+    "sha256": "ae59287c4ebc4ef44645aa52c0fe968e5c74bc9d72d7159fc4e57727c1199f09"
+  },
+  "C310": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_c310-7febab34.glb",
+    "copyright": [
+      "Torsten Dreyer",
+      "Joshua Murphy"
+    ],
+    "length": 9.65,
+    "license": "GPL-2.0-only",
+    "sha256": "7febab341046485624ab28b79920cc681a9d506e9d948de56846154e00f8169f"
+  },
+  "BE20": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_be20-bcc27ba1.glb",
+    "copyright": [
+      "Brett Harrison",
+      "Torsten Dreyer",
+      "Joshua Murphy",
+      "Karel Klimeš"
+    ],
+    "length": 13.33,
+    "license": "GPL-2.0-only",
+    "sha256": "bcc27ba10f0b8804de65ca48e33e0c769d593fd26949263f35b676443bb13dd4"
+  },
+  "FK9": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_fk9-1a71171e.glb",
+    "copyright": [
+      "Torsten Dreyer",
+      "Edward d'Auvergne"
+    ],
+    "length": 5.84,
+    "license": "GPL-2.0-only",
+    "sha256": "1a71171ef6d2d8a5a94326a14889b3541e2d6363fba4fbdebe04c29c7902577c"
+  },
+  "GLID": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_centrair101-d57eba40.glb",
+    "copyright": [
+      "Torsten Dreyer",
+      "Joshua Murphy"
+    ],
+    "length": 6.8,
+    "license": "GPL-2.0-only",
+    "sha256": "d57eba40866e49139dd08f5f0a9431ca100663ba47251938e5fefcc50f9eb2ab"
+  },
+  "A320": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_a320-bca310b4.glb",
+    "copyright": [
+      "Brett Harrison",
+      "Torsten Dreyer",
+      "Edward d'Auvergne",
+      "Olivier JACQ",
+      "James Turner",
+      "Yves Tolosa-Joas",
+      "Lars Toenning",
+      "Stuart Buchanan",
+      "scttgs0",
+      "Karel Klimeš"
+    ],
+    "length": 37.62,
+    "license": "GPL-2.0-only",
+    "sha256": "bca310b4c893eb42b0757810f05fad5dd2b56b0ee9e3c36b32391e38baf63f49"
+  },
+  "A333": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_a333-dc10755e.glb",
+    "copyright": [
+      "3D Model Innis Cunningham, UV map liveries Brett Harrison",
+      "Torsten Dreyer",
+      "Olivier JACQ",
+      "James Turner",
+      "Yves Tolosa-Joas",
+      "Stuart Buchanan",
+      "Lars Toenning",
+      "scttgs0",
+      "Karel Klimeš"
+    ],
+    "length": 64.27,
+    "license": "GPL-2.0-only",
+    "sha256": "dc10755eedb54a6cb5838044852415f2431fe593bf46b2c4f387999e09b132a8"
+  },
+  "A343": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_a343-77eafb2c.glb",
+    "copyright": [
+      "3D Model Innis Cunningham, UV map liveries Brett Harrison",
+      "Torsten Dreyer",
+      "Olivier JACQ",
+      "Yves Tolosa-Joas",
+      "Stuart Buchanan",
+      "Karel Klimeš"
+    ],
+    "length": 64.22,
+    "license": "GPL-2.0-only",
+    "sha256": "77eafb2cb63a313bd55cf6ec506fd5acfa800fa4cc8cfae571fe00484cccb74b"
+  },
+  "A388": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_a380-c16fca33.glb",
+    "copyright": [
+      "Ian(Yves) Tolosa. July 2016",
+      "Torsten Dreyer",
+      "Yves Tolosa-Joas",
+      "James Turner",
+      "Stuart Buchanan",
+      "Joshua Murphy"
+    ],
+    "length": 72.67,
+    "license": "GPL-2.0-only",
+    "sha256": "c16fca33ae7f6f27cd0d60fd312441425b68019a23e86959a816e105b4aef136"
+  },
+  "B738": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_b738-ed907f6e.glb",
+    "copyright": [
+      "Brett Harrison",
+      "James Turner",
+      "Olivier JACQ",
+      "Yves Tolosa-Joas",
+      "Karel Klimeš"
+    ],
+    "length": 39.38,
+    "license": "GPL-2.0-only",
+    "sha256": "ed907f6e4de8d3d86e95044a13ec5bb4a3d2fbeff90685aeff1093087782667d"
+  },
+  "B744": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_b744-899f6739.glb",
+    "copyright": [
+      "Ian(Yves) Tolosa. Apr 2016",
+      "Yves Tolosa-Joas",
+      "Joshua Murphy"
+    ],
+    "length": 70.6,
+    "license": "GPL-2.0-only",
+    "sha256": "899f673927be78833f3e7d8a95a5d2fc476685304eec01a83bc78dafe26d7bca"
+  },
+  "B752": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_b752-29616fab.glb",
+    "copyright": [
+      "Unknown, modified by Brett Harrison",
+      "Torsten Dreyer",
+      "Olivier JACQ",
+      "Yves Tolosa-Joas",
+      "Joshua Murphy",
+      "Karel Klimeš"
+    ],
+    "length": 47.23,
+    "license": "GPL-2.0-only",
+    "sha256": "29616fab3015de19f640c04d60ba04f20b26cddbe80693cf36bc80a0bedb3435"
+  },
+  "B77W": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_b77w-421528fd.glb",
+    "copyright": [
+      "Ian(Yves) Tolosa. September 2016",
+      "Torsten Dreyer",
+      "Olivier JACQ",
+      "Yves Tolosa-Joas",
+      "James Turner",
+      "Richard Harrison",
+      "Joshua Murphy",
+      "Karel Klimeš"
+    ],
+    "length": 73.86,
+    "license": "GPL-2.0-only",
+    "sha256": "421528fd453348f06c5ec7713bbfd2ebd73194874a8e7652ab24fef16c8a7b35"
+  },
+  "E190": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_e190-8be97371.glb",
+    "copyright": [
+      "Ian(Yves) Tolosa",
+      "Yves Tolosa-Joas",
+      "Joshua Murphy"
+    ],
+    "length": 36.22,
+    "license": "GPL-2.0-only",
+    "sha256": "8be97371ef412050461f7443be4d9e77eb21f295ca80a44d4d9d87e4a93d1911"
+  },
+  "E195": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_e195-dff7b0ad.glb",
+    "copyright": [
+      "Ian(Yves) Tolosa, Original Model Innis Cunningham",
+      "Yves Tolosa-Joas",
+      "Joshua Murphy"
+    ],
+    "length": 38.54,
+    "license": "GPL-2.0-only",
+    "sha256": "dff7b0addc290084c6ed187948b9991e8fb20cc711d2f462b889dcd9b59adbc9"
+  },
+  "AT72": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_at72-964c6842.glb",
+    "copyright": [
+      "Ian Tolosa",
+      "Yves Tolosa-Joas",
+      "Karel Klimeš"
+    ],
+    "length": 27.16,
+    "license": "GPL-2.0-only",
+    "sha256": "964c684288cf39edd3077a4c0140a5d014105eea7c69e76b545fcbad1cc0d9ff"
+  },
+  "DH8C": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_dh8c-57761765.glb",
+    "copyright": [
+      "Ian Tolosa",
+      "Yves Tolosa-Joas",
+      "Joshua Murphy"
+    ],
+    "length": 25.69,
+    "license": "GPL-2.0-only",
+    "sha256": "5776176549026b6d93dd7fa5079e3b1f3cf7485019619f63956add764b6fbeaa"
+  },
+  "DH8D": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_dh8d-006e6699.glb",
+    "copyright": [
+      "Ian Tolosa",
+      "Yves Tolosa-Joas",
+      "Joshua Murphy"
+    ],
+    "length": 33.04,
+    "license": "GPL-2.0-only",
+    "sha256": "006e66999bc1078878a0c745015095ffb858f6d088bc39fa7c1188a2981abb3d"
+  },
+  "CRJ2": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_crj2-03924816.glb",
+    "copyright": [
+      "Ian (Yves) Tolosa, December 2019",
+      "Yves Tolosa-Joas",
+      "Joshua Murphy"
+    ],
+    "length": 26.56,
+    "license": "GPL-2.0-only",
+    "sha256": "0392481699e5d58dcfc1f23c4fda984890b61075aa3e053f826c8e6014b94652"
+  },
+  "CRJ7": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_crj7-cac4ca45.glb",
+    "copyright": [
+      "Ian (Yves) Tolosa, November 2019",
+      "Yves Tolosa-Joas",
+      "Joshua Murphy"
+    ],
+    "length": 32.55,
+    "license": "GPL-2.0-only",
+    "sha256": "cac4ca45234a808683e4278148da14a40d6cf9b5bd0abe418a3aa466de126e2b"
+  },
+  "E145": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_e145-a4ff0d79.glb",
+    "copyright": [
+      "Brett Harrison",
+      "Torsten Dreyer",
+      "Olivier JACQ",
+      "James Turner",
+      "Yves Tolosa-Joas",
+      "Karel Klimeš"
+    ],
+    "length": 29.86,
+    "license": "GPL-2.0-only",
+    "sha256": "a4ff0d79dd16f64da7f20d212a5e7d64090db53cea6a69ac666ca631cff1ef77"
+  },
+  "SF34": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_sf34-e1b97b67.glb",
+    "copyright": [
+      "Ian Tolosa",
+      "Yves Tolosa-Joas",
+      "Joshua Murphy",
+      "Karel Klimeš"
+    ],
+    "length": 19.65,
+    "license": "GPL-2.0-only",
+    "sha256": "e1b97b671324683627452f07dd664087da5643b2a4fe73db6ecd4ccd66d2532e"
+  },
+  "C55B": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_c550-a29f126b.glb",
+    "copyright": [
+      "Torsten Dreyer",
+      "Joshua Murphy"
+    ],
+    "length": 14.36,
+    "license": "GPL-2.0-only",
+    "sha256": "a29f126bb1ae803de6c96c30c612e1011322556e5241315caff71025d82877e3"
+  },
+  "CL60": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_cl60-4756e7a8.glb",
+    "copyright": [
+      "Torsten Dreyer",
+      "Joshua Murphy",
+      "Karel Klimeš"
+    ],
+    "length": 21.62,
+    "license": "GPL-2.0-only",
+    "sha256": "4756e7a810b75f81fadd0ce833e2492c35f531256a08b97809a3230f5eef8a20"
+  },
+  "E35L": {
+    "source": "Skytrails 0.2.0",
+    "original": "ac_legacy-8c2216ff.glb",
+    "copyright": [
+      "Chuck Dome, Innis Cunningham",
+      "Torsten Dreyer",
+      "Joshua Murphy",
+      "Karel Klimeš"
+    ],
+    "length": 25.7,
+    "license": "GPL-2.0-only",
+    "sha256": "8c2216ff0ae0fbc945a52153eb7eaec0e20a054bc86ad5168b812e8a5e63b0cc"
+  },
+  "B703": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/707.glb",
+    "length": 45.63,
+    "license": "GPL-2.0-or-later",
+    "sha256": "f8040f2425aba4938904782b3f8a47fd13f81de2a1e45be3739cb75537d3bea6"
+  },
+  "A318": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/A318.glb",
+    "length": 31.67,
+    "license": "GPL-2.0-or-later",
+    "sha256": "cf6e9feb3e1941604417416d65bc99f7be17bd7c7001a112ea67623bc67d401b"
+  },
+  "A319": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/A319.glb",
+    "length": 33.85,
+    "license": "GPL-2.0-or-later",
+    "sha256": "b32b0552df1580e8969dc66feb8911f0f3072f38541127e35aef3ae668da21f8"
+  },
+  "A321": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/A321.glb",
+    "length": 44.49,
+    "license": "GPL-2.0-or-later",
+    "sha256": "81a992c1934c7fe776bebc287b05af4d5cc611b407dd00cab89dfdf6d71ca9a9"
+  },
+  "A332": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/A332.glb",
+    "length": 58.37,
+    "license": "GPL-2.0-or-later",
+    "sha256": "f6f281dcb110258986bb031173977e465fdc9c04eb853311d9d9c65ae65ac546"
+  },
+  "A359": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/A350.glb",
+    "length": 67.05,
+    "license": "GPL-2.0-or-later",
+    "sha256": "d8153969353b07253391d0bea5d712c3c168910f5ccd8e58ffc12167be210c9d"
+  },
+  "AT45": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/AT45.glb",
+    "length": 22.75,
+    "license": "GPL-2.0-or-later",
+    "sha256": "360bbb9e9b9a29d4a0e393dc317eccc8de69daf8c3a7d71906e1e1071dd45eaf"
+  },
+  "B407": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/B407.glb",
+    "length": 13.05,
+    "license": "GPL-2.0-or-later",
+    "sha256": "c122c5c323b8cf2d83f2232fdca8ee07539149b8b69b521856504aa9a134cbd6"
+  },
+  "B763": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/B763.glb",
+    "length": 54.94,
+    "license": "GPL-2.0-or-later",
+    "sha256": "aeac4a1a26413565af77e3a91e9625b63ea03cc21587a117c50b0abe98d33a96"
+  },
+  "BCS3": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/BCS3.glb",
+    "length": 38.2,
+    "license": "GPL-2.0-or-later",
+    "sha256": "b73aeb8dc1780ac5701dc481ef1e62721bcf150fd4aa5a8eae6af7ed0628a833"
+  },
+  "C421": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/C421.glb",
+    "length": 11.02,
+    "license": "GPL-2.0-or-later",
+    "sha256": "ae11f441157db3515434e39a07cdb3fc067390fd59a1725de28ff111678e2367"
+  },
+  "CRJ9": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/CRJ9.glb",
+    "length": 36.39,
+    "license": "GPL-2.0-or-later",
+    "sha256": "2e8bfa2d845840046d02577ad10eea2ce30900b731e0aa9dd7d3ebe7a1b5944e"
+  },
+  "DHC4": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/DHC4.glb",
+    "length": 22.1,
+    "license": "GPL-2.0-or-later",
+    "sha256": "ae677466c6c0e9f3d4e5f5db7d0075a0763037806dc9de6685ee5b35a445049a"
+  },
+  "E75L": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/E75L.glb",
+    "length": 30.82,
+    "license": "GPL-2.0-or-later",
+    "sha256": "8b9d0e6262a1f848fac02e3a00ca213f6b8f53dd85ed8f8e1b84aa98a95a7c5f"
+  },
+  "GAZL": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/GAZL.glb",
+    "length": 10.62,
+    "license": "GPL-2.0-or-later",
+    "sha256": "70511e7238c67f53463c9d0b03f3214c423bb35dde2c0e5e395a66a4c107edd8"
+  },
+  "MD11": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/MD11.glb",
+    "length": 61.61,
+    "license": "GPL-2.0-or-later",
+    "sha256": "4c7467ec6aac8cbe02324377fe9885fec5ad0cfd1b95e80832b0d5a3f3f69d00"
+  },
+  "PA22": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/PA22.glb",
+    "length": 6.27,
+    "license": "GPL-2.0-or-later",
+    "sha256": "19ddab721ba1007ee38e0d5586119b52de8546a997c6c03999d7503cadccc67d"
+  },
+  "PA32": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/PA32.glb",
+    "length": 8.37,
+    "license": "GPL-2.0-or-later",
+    "sha256": "52c001c9d0768adc8a042e87921b1da4a8c8f491f9b41e2f0ba8b21e4eb1a7f9"
+  },
+  "PC12": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/PC12.glb",
+    "length": 14.4,
+    "license": "GPL-2.0-or-later",
+    "sha256": "83b4dc22e8cf4eca5c6913d206b6128f4d802fa7c666a8857be7e67fcd939b1c"
+  },
+  "PC21": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/PC21.glb",
+    "length": 9.88,
+    "license": "GPL-2.0-or-later",
+    "sha256": "5a599d5ff402a510d0393dfb32cb0b3d78f85ce2a2c3b7bc628447119b6cb9b2"
+  },
+  "SR22": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/SR22.glb",
+    "length": 7.91,
+    "license": "GPL-2.0-or-later",
+    "sha256": "086500d24cb6b632f5482ee0f995eb8ff17b2d520ce07de94a3e7d338ad63ff1"
+  },
+  "T134": {
+    "source": "LiveTaiwan",
+    "original": "models/flightairmap/T134.glb",
+    "length": 41.58,
+    "license": "GPL-2.0-or-later",
+    "sha256": "84e3102e25f0b1a38d3cf3a23337021bd0965851943227437f37594845475308"
+  },
+  "B736": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/b736.glb",
+    "length": 33.18,
+    "license": "GPL-2.0-or-later",
+    "sha256": "44e5abeaf3228a30bb43edf70ee52ec5161bdfa01bee0e0f975dec4a5d766be3"
+  },
+  "B737": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/b737.glb",
+    "length": 35.0,
+    "license": "GPL-2.0-or-later",
+    "sha256": "e365465f31595001bfd2ae59c422bc63294cfd15754f4965afcaeba463109577"
+  },
+  "B739": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/b739.glb",
+    "length": 40.64,
+    "license": "GPL-2.0-or-later",
+    "sha256": "85f540cb045e49a821a3bcb7d9bb99db3e7dac504db8f4e82792daa7335f52d0"
+  },
+  "B748": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/b748.glb",
+    "length": 76.56,
+    "license": "GPL-2.0-or-later",
+    "sha256": "93127998134a82ba0f7523799aa8e8d194c01c62bdbf270896b9737abae182ea"
+  },
+  "B753": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/b753.glb",
+    "length": 53.46,
+    "license": "GPL-2.0-or-later",
+    "sha256": "e3f0fc75cccebc39c66608c44e0acdfa77463d8017d33f6d290e34977ca3235b"
+  },
+  "B762": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/b762.glb",
+    "length": 50.38,
+    "license": "GPL-2.0-or-later",
+    "sha256": "4ebf8629fc5677716af8e7ad35b45b77de2d9483ea9594e070b0530ea332399b"
+  },
+  "B764": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/b764.glb",
+    "length": 61.22,
+    "license": "GPL-2.0-or-later",
+    "sha256": "6cfeccd688eb1a7adbb837aa8bb1e23be92182ad4ce94d37b61590698a4d7c8e"
+  },
+  "B772": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/b772.glb",
+    "length": 64.45,
+    "license": "GPL-2.0-or-later",
+    "sha256": "6109633dff0746f9c3b18536f99fff5eb3b37a8e62cc7d6306a52ab85f51e297"
+  },
+  "B773": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/b773.glb",
+    "length": 74.42,
+    "license": "GPL-2.0-or-later",
+    "sha256": "f1feced26373d5e88a71218a47f2a225c19d26c663cfb709759597076a8fab7e"
+  },
+  "B788": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/b788.glb",
+    "length": 56.58,
+    "license": "GPL-2.0-or-later",
+    "sha256": "3f0744e568a2be595e15e2ce976fee2a0708d00758b851eb8d746f3565e904e2"
+  },
+  "B789": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/b789.glb",
+    "length": 65.79,
+    "license": "GPL-2.0-or-later",
+    "sha256": "303835ac98ced80432db6529398835b4e9a147c2e61d9d66ed2e354c2737bc35"
+  },
+  "E170": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/e170.glb",
+    "length": 29.8,
+    "license": "GPL-2.0-or-later",
+    "sha256": "a641b5a1048deb0ab60c799162d1ff37e63d8cea6f447d8e2181e6eefc6d9253"
+  },
+  "B462": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/bae146.glb",
+    "length": 28.31,
+    "license": "GPL-2.0-or-later",
+    "sha256": "c7551649ea3bbb3b1029400157d2c8a3053c716fa7ae45d975c3704cd2459eba"
+  },
+  "A3ST": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/beluga.glb",
+    "length": 55.56,
+    "license": "GPL-2.0-or-later",
+    "sha256": "e71dead77fc8abbc459ac3197782ff5ac91a14b46860cff58ddb9f7da35bb662"
+  },
+  "BCS1": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/cs100.glb",
+    "length": 35.03,
+    "license": "GPL-2.0-or-later",
+    "sha256": "07842fffb09b79f6480a1ab3282764cbc80e10c75aa401118f3435020bee237b"
+  },
+  "EC35": {
+    "source": "LiveTaiwan",
+    "original": "models/fr24/ec135.glb",
+    "length": 11.84,
+    "license": "GPL-2.0-or-later",
+    "sha256": "fd1ef7b477a79559fd4a08823b55edb6fb6356351a9a4473985dc6d6d3f36c4a"
+  }
+}

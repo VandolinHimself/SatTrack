@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Pass archive · SatTrack</title>
+  <link rel="icon" href="/your-logo.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@300;400;600;700&display=swap">
+  <link rel="stylesheet" href="/static/css/style.css?v=__APP_VERSION__">
+  <link rel="stylesheet" href="/static/css/archive.css?v=__APP_VERSION__">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand"><img class="logo" src="/your-logo.png" alt=""><h1>SatTrack</h1><span>Pass archive</span></div>
+      <a href="/">Live globe ↗</a>
+    </header>
+    <main>
+      <aside>
+        <div class="filters">
+          <h2>Decoded passes <button id="refresh" title="Refresh archive" aria-label="Refresh archive">↻</button></h2>
+          <input id="search" type="search" placeholder="Satellite or YYYY-MM-DD" maxlength="100" aria-label="Find satellite or UTC date">
+          <div class="row"><label><input type="checkbox" id="only"> Replays only</label><small id="count" role="status"></small></div>
+        </div>
+        <div id="catalog"></div>
+        <div id="pages" hidden class="row"><button id="newer">← Newer</button><button id="older">Older →</button></div>
+      </aside>
+      <section id="empty" aria-live="polite"><div><h2>Opening archive…</h2><p></p></div></section>
+      <section id="player" hidden>
+        <div class="row heading">
+          <div><div class="eyebrow" id="date"></div><h2 id="name"></h2><p id="meta"></p></div>
+          <select id="product" aria-label="Decoded image"></select>
+        </div>
+        <div id="stage">
+          <img id="picture" alt="" hidden>
+          <span id="loading" role="status"></span>
+          <div class="actions">
+            <button id="zoom" title="Toggle actual pixels">1:1</button>
+            <button id="full" title="Toggle fullscreen" aria-label="Toggle fullscreen">⛶</button>
+          </div>
+        </div>
+        <footer>
+          <div class="row"><span class="eyebrow" id="kind"></span><span id="progress"></span></div>
+          <div class="controls" id="controls">
+            <button id="play">Replay</button>
+            <input id="seek" type="range" min="0" aria-label="Replay frame">
+            <select id="speed" aria-label="Playback speed">
+              <option value="1">1×</option><option value="4">4×</option><option value="16" selected>16×</option><option value="32">32×</option>
+            </select>
+          </div>
+          <p id="explanation"></p>
+        </footer>
+      </section>
+    </main>
+  </div>
+  <script src="/static/js/archive.js?v=__APP_VERSION__"></script>
+</body>
+</html>

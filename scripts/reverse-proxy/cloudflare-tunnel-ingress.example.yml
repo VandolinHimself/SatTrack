@@ -1,0 +1,30 @@
+# Cloudflare Zero Trust → Public Hostname for SatTrack
+# Dashboard: https://sattrack.luciuswayne.com/
+#
+# Zero Trust → Networks → Tunnels → <tunnel> → Public Hostname:
+#   Subdomain : sattrack
+#   Domain    : luciuswayne.com
+#   Type      : HTTP
+#   URL       : 127.0.0.1:8082
+#
+# Optional: add a second hostname sattracker.luciuswayne.com → same service
+# if bookmarks still use the old name.
+#
+# If WebSockets stall, set "HTTP2 connection" / http2Origin to OFF for this
+# hostname (origin must speak HTTP/1.1 for Upgrade: websocket). The dashboard
+# also falls back to HTTP polling via /api/live when /ws cannot connect.
+
+ingress:
+  - hostname: sattrack.luciuswayne.com
+    service: http://127.0.0.1:8082
+    originRequest:
+      httpHostHeader: sattrack.luciuswayne.com
+      connectTimeout: 30s
+      noHappyEyeballs: true
+
+  - hostname: sattracker.luciuswayne.com
+    service: http://127.0.0.1:8082
+    originRequest:
+      httpHostHeader: sattracker.luciuswayne.com
+
+  - service: http_status:404

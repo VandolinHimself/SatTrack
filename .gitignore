@@ -1,0 +1,81 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+/venv/
+/dist/
+/build/
+node_modules/
+
+# Local config (created by install script from config.example.json)
+config.json
+config.local*.json
+config.json.*
+*.bak
+*.orig
+/secrets/
+/.pm2/
+dump.pm2*
+ecosystem.local.*
+
+# Captures and telemetry
+captures/
+recovered/
+/logs/
+/cache/
+/data/
+/status.json
+/recorder.json
+/watcher.lock
+*.log
+*.pid
+*.part
+*.tmp
+*.wav
+*.cu8
+*.iq
+*.cadu
+*.s
+*.db
+*.db-*
+*.sqlite*
+/var/lib/sattracker/
+
+# Large decoder binaries (downloaded during install)
+noaa-apt*.zip
+noaa-apt*.deb
+noaa-apt-nogui/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+core.*
+core
+
+# Also allow these SatTrack files in a larger workspace with generic ignores.
+!sattrack/web/static/index.html
+!sattrack/web/static/archive.html
+!scripts/lib/
+!scripts/lib/*.sh
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.token
+*.htpasswd
+*.kismet
+*.pcap*
