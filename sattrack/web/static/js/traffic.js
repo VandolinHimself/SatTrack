@@ -245,7 +245,7 @@ class TrafficReplay {
 
   show(frame) {
     const [ms, aircraft] = frame;
-    const adsb = {replay: true, aircraft, count: aircraft.length, online: true, enabled: true};
+    const adsb = {replay: true, frameMs: ms, aircraft, count: aircraft.length, online: true, enabled: true};
     const data = {observer: this.observer, adsb, satellites: [], tracks: {}};
     this.frame = frame;
     this.globe.replayTime = this.time ?? ms;

@@ -91,6 +91,10 @@ class CesiumGlobe {
     this.trackEntities = new Map();
     this.aircraftEntities = new Map();
     this.aircraftTrails = new Map();
+    this.pathCache = new Map();
+    this.pathCursor = 0;
+    this.pathsOn = false;
+    this.pathOverrides = new Map();
     this.lookLine = null;
     this.observerEntity = null;
     this.tracksVersion = -1;
@@ -458,27 +462,9 @@ class CesiumGlobe {
       ent.label.text = [label, ac.type_code].filter(Boolean).join(" · ");
       ent.label.fillColor = color;
 
-      let trail = this.aircraftTrails.get(ac.icao);
-      if (Number.isFinite(ent._course) && ent._speed > 0) {
-        if (!trail) {
-          trail = this.viewer.entities.add({
-            id: "adsb-trail-" + ac.icao,
-            polyline: {
-              positions: [], width: 1.5, material: color.withAlpha(0.55),
-              arcType: Cesium.ArcType.NONE,
-              distanceDisplayCondition: new Cesium.DistanceDisplayCondition(1000, 1000000),
-            },
-          });
-          this.aircraftTrails.set(ac.icao, trail);
-        }
-        trail.show = true;
-        ent._trailLength = Math.min(18000, Math.max(4000, ent._speed * 30));
-        this._positionTrail(ent, trail, ent._posProp.getValue());
-      } else if (trail) {
-        trail.show = false;
-      }
     }
     this._pruneAircraft(seen, now);
+    this._syncPaths(adsb);
   }
 
   _pruneAircraft(seen, now) {
@@ -504,9 +490,7 @@ class CesiumGlobe {
       }
       this.viewer.entities.remove(ent);
       this.aircraftEntities.delete(icao);
-      const trail = this.aircraftTrails.get(icao);
-      if (trail) this.viewer.entities.remove(trail);
-      this.aircraftTrails.delete(icao);
+      this._removeTrail(icao);
     }
   }
 
@@ -568,13 +552,119 @@ class CesiumGlobe {
     return next;
   }
 
+  pathEnabled(id) {
+    return this.pathOverrides.get(id) ?? this.pathsOn;
+  }
+
+  _removeTrail(id) {
+    const trail = this.aircraftTrails.get(id);
+    if (!trail) return;
+    this.viewer.entities.remove(trail._route);
+    this.viewer.entities.remove(trail);
+    this.aircraftTrails.delete(id);
+  }
+
+  _resetPaths() {
+    this.pathRequest?.abort();
+    this.pathRequest = null;
+    this.pathCursor = this.pathTarget = 0;
+    this.pathCache = new Map();
+    for (const id of this.aircraftTrails.keys()) this._removeTrail(id);
+    const status = document.getElementById("path-status");
+    if (status) status.textContent = "";
+  }
+
+  _syncPaths(adsb) {
+    const status = document.getElementById("path-status");
+    if (!status) return;
+    const visible = [...this.aircraftEntities.keys()].filter(id => this.pathEnabled(id));
+    if (!visible.length) {
+      if (this.pathTarget) this._resetPaths();
+      return;
+    }
+    for (const [id, ent] of this.aircraftEntities) {
+      if (!this.pathEnabled(id)) this._removeTrail(id);
+      else if (this.pathCache.has(id)) this._drawPath(id, ent, this.pathCache.get(id));
+    }
+    const target = adsb?.frameMs ?? Date.parse(adsb?.updated_at);
+    if (!Number.isFinite(target) || !target) return;
+    this.pathTarget = target;
+    if (!this.pathRequest && target > this.pathCursor) void this._loadPaths(target, status);
+  }
+
+  async _loadPaths(target, status) {
+    const request = this.pathRequest = new AbortController();
+    if (!this.pathCursor) status.textContent = "Loading paths…";
+    try {
+      const response = await fetch("/api/traffic/paths?at=" + target + "&after=" + this.pathCursor, {
+        cache: "no-store", signal: AbortSignal.any([request.signal, AbortSignal.timeout(20000)]),
+      });
+      if (!response.ok) throw new Error(response.status);
+      const {at, paths} = await response.json();
+      if (request.signal.aborted) return;
+      if (at == null) {
+        status.textContent = "Waiting for fixes";
+        return;
+      }
+      const cache = new Map();
+      for (const [id, route] of Object.entries(paths)) {
+        const positions = route.join ? this.pathCache.get(id) || [] : [];
+        // The server walks backwards from the requested time.
+        for (const [lon, lat, alt] of route.points.reverse()) {
+          const pos = Cesium.Cartesian3.fromDegrees(lon, lat, Math.max(4, alt));
+          if (!Cesium.Cartesian3.equals(positions.at(-1), pos)) positions.push(pos);
+        }
+        cache.set(id, positions);
+        const ent = this.aircraftEntities.get(id);
+        if (ent && this.pathEnabled(id)) this._drawPath(id, ent, positions);
+      }
+      this.pathCache = cache;
+      this.pathCursor = at;
+      status.textContent = "";
+      this.viewer.scene.requestRender();
+    } catch {
+      if (!request.signal.aborted) status.textContent = "Paths unavailable";
+    } finally {
+      if (this.pathRequest === request) {
+        this.pathRequest = null;
+        if (this.pathTarget > target) void this._loadPaths(this.pathTarget, status);
+      }
+    }
+  }
+
+  _drawPath(id, ent, positions) {
+    if (!positions.length) return;
+    let trail = this.aircraftTrails.get(id);
+    const selected = this.followIcao === id;
+    if (!trail) {
+      const add = suffix => this.viewer.entities.add({
+        id: "adsb-trail-" + suffix + id,
+        polyline: {positions: [], arcType: Cesium.ArcType.NONE},
+      });
+      trail = add("tip-");
+      trail._route = add("route-");
+      this.aircraftTrails.set(id, trail);
+    }
+    if (trail._selected !== selected) {
+      trail._selected = selected;
+      const color = selected ? "#65e9ff" : altColorHex(ent._fix?.alt || 0);
+      for (const line of [trail, trail._route]) {
+        line.polyline.width = selected ? 3 : 1.7;
+        line.polyline.material = hexColor(color).withAlpha(selected ? .98 : .76);
+      }
+    }
+    if (trail._count !== positions.length || trail._points !== positions) {
+      trail._points = positions;
+      trail._count = positions.length;
+      setPolylinePositions(trail._route, positions.slice());
+      this._positionTrail(ent, trail, ent._posProp.getValue());
+    }
+  }
+
   _positionTrail(ent, trail, pos) {
-    const heading = Cesium.Math.toRadians(ent._displayHeading ?? 0);
-    const offset = new Cesium.Cartesian3(-Math.sin(heading) * ent._trailLength,
-      -Math.cos(heading) * ent._trailLength, 0);
-    const tail = Cesium.Matrix4.multiplyByPoint(Cesium.Transforms.eastNorthUpToFixedFrame(pos),
-      offset, new Cesium.Cartesian3());
-    setPolylinePositions(trail, [tail, pos]);
+    // Only the short connector to the moving model changes on animation frames.
+    const last = trail._points.at(-1);
+    setPolylinePositions(trail, [last, pos]);
   }
 
   _animatePositions() {
@@ -609,6 +699,7 @@ class CesiumGlobe {
   }
 
   resetTraffic(time) {
+    this._resetPaths();
     this._cancelApproach();
     this.viewer.camera.cancelFlight();
     this.followIcao = this.followNorad = null;
@@ -887,6 +978,19 @@ class Dashboard {
       button.onclick = () => this._view(button.dataset.view);
     });
     document.getElementById("adsb-pill").onclick = () => this._view("aircraft");
+    const paths = document.getElementById("aircraft-paths");
+    if (paths) {
+      try { paths.checked = localStorage.getItem("sattrack-paths") === "on"; } catch {}
+      this.globe.pathsOn = paths.checked;
+      paths.onchange = () => {
+        this.globe.pathsOn = paths.checked;
+        this.globe.pathOverrides.clear();
+        try { localStorage.setItem("sattrack-paths", paths.checked ? "on" : "off"); } catch {}
+        document.querySelectorAll(".aircraft-row input").forEach(input => input.checked = paths.checked);
+        this.globe._syncPaths(this.globe.lastData?.adsb);
+        this.globe.viewer.scene.requestRender();
+      };
+    }
     this.globe.ready.then(() => {
       document.getElementById("globe-home-btn")?.addEventListener("click", () => {
         const obs = this.globe.lastData?.observer;
@@ -1548,9 +1652,38 @@ class Dashboard {
       type.textContent = ac.type_code || "—";
       item.replaceChildren(callsign, model, type);
       item.onclick = () => this._selectAircraft(ac.icao);
-      if (!item.isConnected) listEl.append(item);
+      if (!item.isConnected) {
+        const row = document.createElement("div");
+        row.className = "aircraft-row";
+        const label = document.createElement("label");
+        const toggle = document.createElement("input");
+        toggle.type = "checkbox";
+        toggle.onchange = () => {
+          this.globe.pathOverrides.set(ac.icao, toggle.checked);
+          this._pathSelection();
+          this.globe._syncPaths(this.globe.lastData?.adsb);
+          this.globe.viewer.scene.requestRender();
+        };
+        label.append(toggle);
+        row.append(item, label);
+        listEl.append(row);
+      }
+      const toggle = item.parentElement.querySelector("input");
+      toggle.checked = this.globe.pathEnabled(ac.icao);
+      toggle.title = "Flight path for " + (ac.callsign || ac.icao);
+      toggle.setAttribute("aria-label", toggle.title);
     }
-    for (const item of previous.values()) item.remove();
+    for (const item of previous.values()) item.parentElement.remove();
+    this._pathSelection();
+  }
+
+  _pathSelection() {
+    const master = document.getElementById("aircraft-paths");
+    if (!master) return;
+    const boxes = [...document.querySelectorAll(".aircraft-row input")];
+    const count = boxes.filter(box => box.checked).length;
+    master.checked = boxes.length ? count === boxes.length : this.globe.pathsOn;
+    master.indeterminate = count > 0 && count < boxes.length;
   }
 
   _renderTelemetry(telemetry) {

@@ -45,3 +45,31 @@ class TrafficTest(unittest.TestCase):
         other = TrafficHistory(self.store.path)
         self.assertEqual(len(other.frames(self.base)), 1)
         self.assertEqual(other.sessions(), self.store.sessions())
+
+    def test_paths_follow_fixes_without_crossing_gaps_or_revealing_future_points(self):
+        t = self.base
+
+        def record(offset, **locations):
+            stamp = datetime.fromtimestamp((t + offset) / 1000, timezone.utc)
+            self.store.record(dict(online=True, updated_at=stamp.isoformat(), aircraft=[
+                dict(icao=key, lon=lon, lat=30, alt_m=1000) for key, lon in locations.items()
+            ]))
+
+        record(0, A=1, B=2)
+        record(2000, A=1)
+        record(4000, A=3, B=4)
+        record(6000, A=5, B=6)
+        paths = self.store.paths(t + 4900)
+        self.assertEqual(paths["at"], t + 4000)
+        self.assertEqual(paths["paths"]["A"]["points"], [[3, 30, 1000], [1, 30, 1000]])
+        self.assertEqual(paths["paths"]["B"]["points"], [[4, 30, 1000], [2, 30, 1000]])
+        delta = self.store.paths(t + 6000, t + 4000)["paths"]["A"]
+        self.assertEqual(delta, {"join": True, "points": [[5, 30, 1000]]})
+        record(14000, A=7)
+        record(20000, A=8, B=9)
+        paths = self.store.paths(t + 20000, t + 6000)["paths"]
+        self.assertTrue(paths["A"]["join"])
+        self.assertEqual(paths["B"], {"join": False, "points": [[9, 30, 1000]]})
+        record(40000, A=10)
+        self.assertEqual(self.store.paths(t + 40000)["paths"]["A"]["points"], [[10, 30, 1000]])
+        self.assertEqual(self.store.paths(t - 1)["paths"], {})

@@ -2,6 +2,10 @@
 
 Versions are listed newest first. Dates refer to project changes in Git.
 
+## v2.1.0 — 2026-12-16
+
+- Added full ADS-B flight paths with all-aircraft and individual toggles in live view and replay.
+
 ## v2.0.2 — 2026-12-16
 
 - Added a changelog and a release helper that updates and checks SatTrack's version across the project.

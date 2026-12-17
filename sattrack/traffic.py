@@ -72,6 +72,50 @@ class TrafficHistory:
                 peaks[bucket] = peak
         return peaks
 
+    def paths(self, at, after=0):
+        """Walk current contacts back to their first fix or a known client frame."""
+        paths = {}
+        active = {}
+        cursor = previous = at
+        latest = None
+        with closing(self._connect()) as db:
+            while True:
+                # Release the SQLite read lock before decompressing older batches.
+                rows = db.execute(
+                    "SELECT ms, body FROM traffic WHERE ms <= ? ORDER BY ms DESC LIMIT ?",
+                    (cursor, 8 if after and cursor >= after else 128),
+                ).fetchall()
+                if not rows:
+                    break
+                for ms, body in rows:
+                    if previous - ms > GAP:
+                        return {"at": latest, "paths": paths}
+                    previous = ms
+                    planes = json.loads(zlib.decompress(body))
+                    if latest is None:
+                        latest = ms
+                        active = {ac["icao"]: ms for ac in planes}
+                    # Allow a short dropout, but never link separate visits.
+                    active = {key: seen for key, seen in active.items() if seen - ms <= GAP}
+                    for ac in planes:
+                        key = ac["icao"]
+                        if key not in active:
+                            continue
+                        active[key] = ms
+                        route = paths.setdefault(key, {"join": False, "points": []})
+                        if ms == after:
+                            route["join"] = True
+                            del active[key]
+                            continue
+                        point = [ac["lon"], ac["lat"], ac["alt_m"]]
+                        points = route["points"]
+                        if not points or point != points[-1]:
+                            points.append(point)
+                    if not active:
+                        return {"at": latest, "paths": paths}
+                    cursor = ms - 1
+        return {"at": latest, "paths": paths}
+
     def frames(self, start):
         # Include neighboring fixes for interpolation across window boundaries.
         with closing(self._connect()) as db:

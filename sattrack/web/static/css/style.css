@@ -121,6 +121,13 @@ html, body {
   overflow-y: auto;
 }
 
+.path-controls, .path-controls label, .aircraft-row { display:flex; align-items:center; gap:.45rem; }
+.path-controls { margin:.7rem 0; justify-content:space-between; font-size:.8rem; }
+.path-controls label, .aircraft-row label { cursor:pointer; white-space:nowrap; }
+.aircraft-row label { padding:.65rem .25rem; }
+.path-controls input, .aircraft-row input { width:16px; height:16px; accent-color:#fbbf24; cursor:pointer; }
+#path-status { color:var(--muted); font: .66rem var(--mono); text-align:right; }
+.aircraft-row .aircraft-item { min-width:0; overflow-wrap:anywhere; }
 .aircraft-item {
   display: grid;
   grid-template-columns: auto 1fr auto;

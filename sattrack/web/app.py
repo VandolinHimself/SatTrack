@@ -500,6 +500,11 @@ def create_app(config_path: Optional[str] = None) -> FastAPI:
                          end: int = Query(..., ge=0, le=253402300799000)):
         return JSONResponse(hub.traffic.activity(start, end), headers={"Cache-Control": "private, no-store"})
 
+    @app.get("/api/traffic/paths")
+    def traffic_paths(at: int = Query(..., ge=0, le=253402300799000),
+                      after: int = Query(0, ge=0, le=253402300799000)):
+        return JSONResponse(hub.traffic.paths(at, after), headers={"Cache-Control": "private, no-store"})
+
     @app.get("/api/traffic/frames")
     def traffic_frames(start: int = Query(..., ge=0, le=253402300799000)):
         return JSONResponse(hub.traffic.frames(start), headers={"Cache-Control": "private, no-store"})
