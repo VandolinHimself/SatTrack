@@ -24,6 +24,7 @@ from ..registry import build_registry
 from ..status_store import merge_status, read_status
 from ..telemetry import Telemetry
 from ..tle import data_dir
+from ..traffic import TrafficHistory
 from .pass_monitor import PassMonitor
 from .pass_archive import PassArchive
 
@@ -124,6 +125,7 @@ class DashboardHub:
             "aircraft": [],
         }
         self._adsb_at = 0.0
+        self.traffic = TrafficHistory(data_dir() / "traffic.db")
         self._adsb_inflight = False
         self._task: Optional[asyncio.Task] = None
         self._build_lock = threading.Lock()
@@ -219,6 +221,7 @@ class DashboardHub:
         def _work() -> None:
             try:
                 self._adsb = fetch_adsb(self.config)
+                self.traffic.record(self._adsb)
             except Exception:
                 log.warning("Kismet update failed")
             finally:
@@ -487,6 +490,19 @@ def create_app(config_path: Optional[str] = None) -> FastAPI:
         if not rows:
             raise HTTPException(404, "No Doppler samples for pass")
         return rows
+
+    @app.get("/api/traffic")
+    def traffic_sessions():
+        return JSONResponse(hub.traffic.sessions(), headers={"Cache-Control": "private, no-store"})
+
+    @app.get("/api/traffic/activity")
+    def traffic_activity(start: int = Query(..., ge=0, le=253402300799000),
+                         end: int = Query(..., ge=0, le=253402300799000)):
+        return JSONResponse(hub.traffic.activity(start, end), headers={"Cache-Control": "private, no-store"})
+
+    @app.get("/api/traffic/frames")
+    def traffic_frames(start: int = Query(..., ge=0, le=253402300799000)):
+        return JSONResponse(hub.traffic.frames(start), headers={"Cache-Control": "private, no-store"})
 
     @app.get("/api/adsb")
     async def api_adsb():

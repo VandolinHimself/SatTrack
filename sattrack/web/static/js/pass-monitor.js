@@ -5,6 +5,7 @@
 class PassMonitor {
   constructor() {
     this.panel = document.getElementById("monitor");
+    document.addEventListener("traffic-mode", () => this.syncAudio());
     this.el = (id) => document.getElementById("monitor-" + id);
     this.canvas = this.el("wave");
     this.image = this.el("image");
@@ -78,7 +79,7 @@ class PassMonitor {
 
   syncAudio() {
     const id = this.pass?.phase === "recording" ? this.pass.id : null;
-    if (!id || this.muted || this.context?.state !== "running") {
+    if (!id || this.muted || document.body.classList.contains("replaying") || this.context?.state !== "running") {
       if (this.playback) this.stopAudio();
       return;
     }

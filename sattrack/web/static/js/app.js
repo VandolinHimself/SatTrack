@@ -410,7 +410,7 @@ class CesiumGlobe {
   _updateAircraft(adsb) {
     if (typeof SatTrackAircraft === "undefined" || !SatTrackAircraft.measure) return;
     const seen = new Set();
-    const now = performance.now();
+    const now = this.replayTime ?? performance.now();
     for (const ac of adsb?.aircraft || []) {
       if (!Number.isFinite(ac.lat) || !Number.isFinite(ac.lon) || !ac.icao) continue;
       seen.add(ac.icao);
@@ -448,7 +448,11 @@ class CesiumGlobe {
       if (fresh || returning || !ent._flight) {
         ent._flight = {anchor: pos, at: now - (ac.fix_age_s || 0) * 1000, last: ent._flight?.last ?? now};
       }
-      this._animatePositions();
+      if (adsb.replay) {
+        ent._segment = ac.segment;
+        ent._trackDegrees = ent._course;
+        ent._vertical = ent._climb || 0;
+      } else this._animatePositions();
       ent.name = label;
       ent.label.show = !selected || this.userNavigated;
       ent.label.text = [label, ac.type_code].filter(Boolean).join(" · ");
@@ -484,7 +488,7 @@ class CesiumGlobe {
         continue;
       }
       if (this.followIcao === icao) {
-        if (!this.userNavigated) {
+        if (!this.userNavigated && this.replayTime == null) {
           if (ent._missingSince == null) {
             ent._missingSince = now;
             this._coastAircraft(ent, now);
@@ -578,6 +582,7 @@ class CesiumGlobe {
     this._animationPending = true;
     requestAnimationFrame((now) => {
       this._animationPending = false;
+      if (this.replayTime != null) return;
       let moving = false;
       for (const [icao, ent] of this.aircraftEntities) {
         if (!ent._flight) continue;
@@ -601,6 +606,37 @@ class CesiumGlobe {
       this.viewer.scene.requestRender();
       if (moving) this._animatePositions();
     });
+  }
+
+  resetTraffic(time) {
+    this._cancelApproach();
+    this.viewer.camera.cancelFlight();
+    this.followIcao = this.followNorad = null;
+    this.viewer.trackedEntity = this.viewer.selectedEntity = undefined;
+    document.getElementById("follow-hint").classList.remove("visible");
+    this._pruneAircraft(new Set(), 0);
+    this.replayTime = time;
+    this.viewer.clock.shouldAnimate = time == null;
+    this.viewer.clock.clockStep = time == null ? Cesium.ClockStep.SYSTEM_CLOCK : Cesium.ClockStep.TICK_DEPENDENT;
+    this._notifyFollowChange();
+  }
+
+  positionReplay(time) {
+    this.replayTime = time;
+    this.viewer.clock.currentTime = Cesium.JulianDate.fromDate(new Date(time));
+    for (const [icao, ent] of this.aircraftEntities) {
+      const {from, to, start, end} = ent._segment;
+      const t = end > start ? Math.max(0, Math.min(1, (time - start) / (end - start))) : 0;
+      const lon = from.lon + ((to.lon - from.lon + 540) % 360 - 180) * t;
+      const lat = from.lat + (to.lat - from.lat) * t;
+      const alt = Math.max(ent._floor, from.alt_m + (to.alt_m - from.alt_m) * t);
+      const pos = Cesium.Cartesian3.fromDegrees(lon, lat, alt);
+      setEntityPosition(ent, pos);
+      SatTrackAircraft.orient(ent, pos, time);
+      const trail = this.aircraftTrails.get(icao);
+      if (trail?.show) this._positionTrail(ent, trail, pos);
+    }
+    this.viewer.scene.requestRender();
   }
 
   _cancelApproach() {
@@ -878,6 +914,8 @@ class Dashboard {
     this._autoFocusKey = null;
     this._stationReturnPending = false;
 
+    if (document.getElementById("traffic") && typeof TrafficReplay !== "undefined")
+      this.replay = new TrafficReplay(this);
     this._view("passes");
     this._startClock();
     this.connect();
@@ -892,6 +930,7 @@ class Dashboard {
   }
 
   _view(view) {
+    if (view !== "aircraft" && this.replay?.active) this.replay.close();
     this.view = view;
     this._updateDiagnostics();
     document.querySelectorAll("[data-view]").forEach((button) =>
@@ -1007,24 +1046,31 @@ class Dashboard {
 
   render(data) {
     this._pendingData = data;
+    if (this.replay?.active) return;
     if (this._renderPending) return;
     this._renderPending = true;
     requestAnimationFrame(() => {
       this._renderPending = false;
       const payload = this._pendingData;
-      if (payload) void this._renderFrame(payload);
+      if (payload && !this.replay?.active) void this._renderFrame(payload);
     });
   }
 
   _setConn(ok) {
+    this.connected = ok;
     const pill = document.getElementById("conn-pill");
+    if (this.replay?.active) {
+      pill.textContent = "replay";
+      pill.className = "pill";
+      return;
+    }
     pill.textContent = ok ? "live" : "reconnecting";
     pill.className = `pill ${ok ? "connected" : "disconnected"}`;
   }
 
   _startClock() {
     const tick = () => {
-      document.getElementById("utc-clock").textContent = formatUtc(new Date().toISOString());
+      if (!this.replay?.active) document.getElementById("utc-clock").textContent = formatUtc(new Date().toISOString());
     };
     tick();
     setInterval(tick, 1000);
@@ -1437,7 +1483,11 @@ class Dashboard {
     const svc = adsb?.service_up;
     const svcNote = svc === false && !adsb?.online ? " (Kismet service stopped)" : "";
 
-    if (adsb?.online && adsb.count > 0) {
+    if (adsb?.replay) {
+      pill.textContent = "adsb " + adsb.count;
+      pill.className = "pill adsb-pill";
+      statusEl.textContent = "Recorded · " + adsb.count + " aircraft";
+    } else if (adsb?.online && adsb.count > 0) {
       pill.textContent = `adsb ${adsb.count}`;
       pill.className = "pill adsb-pill live";
       statusEl.textContent = `Live from Kismet · ${adsb.count} aircraft${adsb.raw_devices ? ` (${adsb.raw_devices} in map feed)` : ""}${svcNote}`;

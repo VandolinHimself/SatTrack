@@ -154,6 +154,27 @@ the first successful image decode. Anyone with dashboard access can browse
 the image archive. Apply the same access restrictions to `/archive` and
 `/api/archive` as the rest of the dashboard.
 
+### Replaying ADS-B traffic
+
+The bottom-center timeline starts in **Live** mode. It shows up to an hour
+of the latest recording. Press **Play** to replay the last five minutes,
+click the activity chart, or use the calendar to choose a recorded interval
+or local date and time. Each bar shows the peak aircraft count in that time slice.
+Use the slider or 30-second buttons to seek. Play at ½× to 10× and select
+an aircraft to follow it and inspect its recorded diagnostics.
+
+Replay shows aircraft only. The globe interpolates between recorded fixes.
+Gaps longer than 12 seconds start a new interval. Playback stops at the end
+of the chosen interval. **Go live** restores current traffic, spacecraft
+and the pass monitor. Recording continues independently during replay.
+
+The dashboard saves successful Kismet polls even without a browser open.
+It keeps seven days of compressed snapshots in `traffic.db` in the SatTrack
+data directory. This includes aircraft identifiers, positions, flight data
+and reception statistics. Anyone with dashboard access can browse this
+history. Protect the dashboard and its API together. Storage varies with
+traffic volume. Earlier aggregate type counts cannot reconstruct flights.
+
 ### Globe, satellites and aircraft
 
 **Station** returns to the receiver. **Earth** zooms out to the globe. The
