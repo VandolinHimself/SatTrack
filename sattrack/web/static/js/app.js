@@ -76,6 +76,33 @@ function altColorHex(altM) {
   return "#e2e8f0";
 }
 
+// Some receivers alternate between aircraft and near-ground altitudes at the
+// same location. Only bridge brief, kilometre-scale excursions bounded by
+// consistent readings. Preserve the measured coordinates and both endpoints.
+function trailGeometry(fixes) {
+  const points = fixes.map(fix => fix.pos);
+  for (let i = 1; i < fixes.length - 1; i++) {
+    const before = fixes[i - 1].height;
+    const jump = fixes[i].height - before;
+    if (Math.abs(jump) < 1000) continue;
+    for (let j = i + 1; j < fixes.length && j <= i + 3; j++) {
+      const delta = fixes[j].height - before;
+      if (Math.abs(delta) > 600) {
+        if (Math.sign(delta) !== Math.sign(jump)) break;
+        continue;
+      }
+      for (let k = i; k < j; k++) {
+        const {longitude, latitude} = Cesium.Cartographic.fromCartesian(fixes[k].pos);
+        const height = before + delta * (k - i + 1) / (j - i + 1);
+        points[k] = Cesium.Cartesian3.fromRadians(longitude, latitude, Math.max(fixes[k].floor, height));
+      }
+      i = j;
+      break;
+    }
+  }
+  return points;
+}
+
 class CesiumGlobe {
   constructor(containerId, { onEntityPick, onFollowChange } = {}) {
     this.containerId = containerId;
@@ -93,7 +120,7 @@ class CesiumGlobe {
     this.aircraftTrails = new Map();
     this.pathCache = new Map();
     this.pathCursor = 0;
-    this.pathsOn = false;
+    this.pathsOn = true;
     this.pathOverrides = new Map();
     this.lookLine = null;
     this.observerEntity = null;
@@ -123,6 +150,11 @@ class CesiumGlobe {
     });
 
     SatTrackEarth.install(this.viewer);
+    // Keep moving endpoints out of the route geometry batch. Updating a static
+    // polyline entity each frame can prevent Cesium from finishing its rebuild.
+    const primitives = this.viewer.scene.primitives;
+    this.routes = primitives.add(new Cesium.PolylineCollection());
+    this.connectors = primitives.add(new Cesium.PolylineCollection());
     // Only the sun and celestial objects use the clock. Earth remains fixed.
     this.viewer.clock.shouldAnimate = true;
     this.viewer.clock.clockStep = Cesium.ClockStep.SYSTEM_CLOCK;
@@ -161,7 +193,7 @@ class CesiumGlobe {
       const picked = this.viewer.scene.pick(click.position);
       if (!Cesium.defined(picked) || !picked.id?.id) return;
       const entityId = picked.id.id;
-      if (entityId.startsWith("adsb-") && !entityId.includes("trail")) {
+      if (entityId.startsWith("adsb-")) {
         this.onEntityPick?.({ type: "aircraft", id: entityId.slice(5) });
         return;
       }
@@ -415,6 +447,7 @@ class CesiumGlobe {
     if (typeof SatTrackAircraft === "undefined" || !SatTrackAircraft.measure) return;
     const seen = new Set();
     const now = this.replayTime ?? performance.now();
+    const stamp = adsb?.frameMs ?? Date.parse(adsb?.updated_at);
     for (const ac of adsb?.aircraft || []) {
       if (!Number.isFinite(ac.lat) || !Number.isFinite(ac.lon) || !ac.icao) continue;
       seen.add(ac.icao);
@@ -461,7 +494,16 @@ class CesiumGlobe {
       ent.label.show = !selected || this.userNavigated;
       ent.label.text = [label, ac.type_code].filter(Boolean).join(" · ");
       ent.label.fillColor = color;
-
+      // Keep received fixes while the history request is pending or unavailable.
+      if (!ent._pendingPath || stamp - ent._lastSeenAt > 12000) {
+        ent._pendingPath = [];
+        this.pathCache.delete(ac.icao);
+      }
+      ent._lastSeenAt = stamp;
+      const last = ent._pendingPath.at(-1) ?? this.pathCache.get(ac.icao)?.at(-1);
+      if (!last || (fresh && !Cesium.Cartesian3.equals(last.pos, pos))) {
+        ent._pendingPath.push({stamp, pos, height, floor: ent._floor});
+      }
     }
     this._pruneAircraft(seen, now);
     this._syncPaths(adsb);
@@ -559,8 +601,8 @@ class CesiumGlobe {
   _removeTrail(id) {
     const trail = this.aircraftTrails.get(id);
     if (!trail) return;
-    this.viewer.entities.remove(trail._route);
-    this.viewer.entities.remove(trail);
+    this.routes.remove(trail.route);
+    this.connectors.remove(trail.connector);
     this.aircraftTrails.delete(id);
   }
 
@@ -576,15 +618,14 @@ class CesiumGlobe {
 
   _syncPaths(adsb) {
     const status = document.getElementById("path-status");
-    if (!status) return;
     const visible = [...this.aircraftEntities.keys()].filter(id => this.pathEnabled(id));
     if (!visible.length) {
-      if (this.pathTarget) this._resetPaths();
+      if (this.pathTarget || this.aircraftTrails.size) this._resetPaths();
       return;
     }
     for (const [id, ent] of this.aircraftEntities) {
       if (!this.pathEnabled(id)) this._removeTrail(id);
-      else if (this.pathCache.has(id)) this._drawPath(id, ent, this.pathCache.get(id));
+      else this._drawPath(id, ent);
     }
     const target = adsb?.frameMs ?? Date.parse(adsb?.updated_at);
     if (!Number.isFinite(target) || !target) return;
@@ -594,7 +635,7 @@ class CesiumGlobe {
 
   async _loadPaths(target, status) {
     const request = this.pathRequest = new AbortController();
-    if (!this.pathCursor) status.textContent = "Loading paths…";
+    if (status && !this.pathCursor) status.textContent = "Loading history…";
     try {
       const response = await fetch("/api/traffic/paths?at=" + target + "&after=" + this.pathCursor, {
         cache: "no-store", signal: AbortSignal.any([request.signal, AbortSignal.timeout(20000)]),
@@ -603,27 +644,31 @@ class CesiumGlobe {
       const {at, paths} = await response.json();
       if (request.signal.aborted) return;
       if (at == null) {
-        status.textContent = "Waiting for fixes";
+        if (status) status.textContent = "Session trails only";
         return;
       }
       const cache = new Map();
       for (const [id, route] of Object.entries(paths)) {
-        const positions = route.join ? this.pathCache.get(id) || [] : [];
+        const fixes = route.join ? this.pathCache.get(id) || [] : [];
         // The server walks backwards from the requested time.
         for (const [lon, lat, alt] of route.points.reverse()) {
-          const pos = Cesium.Cartesian3.fromDegrees(lon, lat, Math.max(4, alt));
-          if (!Cesium.Cartesian3.equals(positions.at(-1), pos)) positions.push(pos);
+          const floor = (this.viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(lon, lat)) ?? 0) + 4;
+          const height = Math.max(floor, alt);
+          const pos = Cesium.Cartesian3.fromDegrees(lon, lat, height);
+          if (!Cesium.Cartesian3.equals(fixes.at(-1)?.pos, pos)) fixes.push({pos, height, floor});
         }
-        cache.set(id, positions);
-        const ent = this.aircraftEntities.get(id);
-        if (ent && this.pathEnabled(id)) this._drawPath(id, ent, positions);
+        cache.set(id, fixes);
       }
       this.pathCache = cache;
       this.pathCursor = at;
-      status.textContent = "";
+      for (const [id, ent] of this.aircraftEntities) {
+        if (cache.has(id)) ent._pendingPath = ent._pendingPath.filter(fix => fix.stamp > at);
+        if (this.pathEnabled(id)) this._drawPath(id, ent);
+      }
+      if (status) status.textContent = "";
       this.viewer.scene.requestRender();
     } catch {
-      if (!request.signal.aborted) status.textContent = "Paths unavailable";
+      if (status && !request.signal.aborted) status.textContent = "History unavailable";
     } finally {
       if (this.pathRequest === request) {
         this.pathRequest = null;
@@ -632,39 +677,49 @@ class CesiumGlobe {
     }
   }
 
-  _drawPath(id, ent, positions) {
-    if (!positions.length) return;
+  _drawPath(id, ent) {
+    const fixes = this.pathCache.get(id);
+    const pending = ent._pendingPath;
+    if (!fixes?.length && !pending.length) return;
     let trail = this.aircraftTrails.get(id);
     const selected = this.followIcao === id;
     if (!trail) {
-      const add = suffix => this.viewer.entities.add({
-        id: "adsb-trail-" + suffix + id,
-        polyline: {positions: [], arcType: Cesium.ArcType.NONE},
-      });
-      trail = add("tip-");
-      trail._route = add("route-");
+      // Picking either part should select the corresponding aircraft.
+      trail = {
+        route: this.routes.add({id: ent, show: false}),
+        connector: this.connectors.add({id: ent, show: false}),
+      };
       this.aircraftTrails.set(id, trail);
     }
-    if (trail._selected !== selected) {
-      trail._selected = selected;
-      const color = selected ? "#65e9ff" : altColorHex(ent._fix?.alt || 0);
-      for (const line of [trail, trail._route]) {
-        line.polyline.width = selected ? 3 : 1.7;
-        line.polyline.material = hexColor(color).withAlpha(selected ? .98 : .76);
+    const color = selected ? "#65e9ff" : altColorHex(ent._fix?.alt || 0);
+    if (trail.color !== color) {
+      trail.color = color;
+      for (const line of [trail.route, trail.connector]) {
+        line.width = selected ? 5 : 3.5;
+        line.material = Cesium.Material.fromType("PolylineOutline", {
+          color: hexColor(color).withAlpha(selected ? 1 : .95),
+          outlineColor: hexColor("#061523").withAlpha(.85),
+          outlineWidth: 1,
+        });
       }
     }
-    if (trail._count !== positions.length || trail._points !== positions) {
-      trail._points = positions;
-      trail._count = positions.length;
-      setPolylinePositions(trail._route, positions.slice());
-      this._positionTrail(ent, trail, ent._posProp.getValue());
+    if (trail.count !== fixes?.length || trail.fixes !== fixes || trail.pending !== pending.at(-1)) {
+      trail.fixes = fixes;
+      trail.count = fixes?.length;
+      trail.pending = pending.at(-1);
+      const points = trailGeometry(fixes ? fixes.concat(pending) : pending);
+      trail.lastFix = points.at(-1);
+      trail.route.show = points.length >= 2;
+      if (trail.route.show) trail.route.positions = points;
+      this._positionTrail(trail, ent._posProp.getValue());
     }
   }
 
-  _positionTrail(ent, trail, pos) {
+  _positionTrail(trail, pos) {
     // Only the short connector to the moving model changes on animation frames.
-    const last = trail._points.at(-1);
-    setPolylinePositions(trail, [last, pos]);
+    const {connector, lastFix} = trail;
+    connector.show = Cesium.Cartesian3.distanceSquared(lastFix, pos) > 1;
+    if (connector.show) connector.positions = [lastFix, pos];
   }
 
   _animatePositions() {
@@ -680,7 +735,7 @@ class CesiumGlobe {
         if (now - ent._flight.at > limit) continue;
         const pos = this._advanceAircraft(ent, now);
         const trail = this.aircraftTrails.get(icao);
-        if (trail?.show) this._positionTrail(ent, trail, pos);
+        if (trail) this._positionTrail(trail, pos);
         moving = true;
       }
       for (const ent of this.satEntities.values()) {
@@ -725,7 +780,7 @@ class CesiumGlobe {
       setEntityPosition(ent, pos);
       SatTrackAircraft.orient(ent, pos, time);
       const trail = this.aircraftTrails.get(icao);
-      if (trail?.show) this._positionTrail(ent, trail, pos);
+      if (trail) this._positionTrail(trail, pos);
     }
     this.viewer.scene.requestRender();
   }
@@ -978,19 +1033,7 @@ class Dashboard {
       button.onclick = () => this._view(button.dataset.view);
     });
     document.getElementById("adsb-pill").onclick = () => this._view("aircraft");
-    const paths = document.getElementById("aircraft-paths");
-    if (paths) {
-      try { paths.checked = localStorage.getItem("sattrack-paths") === "on"; } catch {}
-      this.globe.pathsOn = paths.checked;
-      paths.onchange = () => {
-        this.globe.pathsOn = paths.checked;
-        this.globe.pathOverrides.clear();
-        try { localStorage.setItem("sattrack-paths", paths.checked ? "on" : "off"); } catch {}
-        document.querySelectorAll(".aircraft-row input").forEach(input => input.checked = paths.checked);
-        this.globe._syncPaths(this.globe.lastData?.adsb);
-        this.globe.viewer.scene.requestRender();
-      };
-    }
+    this._setupPathControls();
     this.globe.ready.then(() => {
       document.getElementById("globe-home-btn")?.addEventListener("click", () => {
         const obs = this.globe.lastData?.observer;
@@ -1575,6 +1618,7 @@ class Dashboard {
       pill.className = "pill adsb-pill offline";
       statusEl.textContent = "Kismet ADS-B integration disabled in config.json";
       listEl.innerHTML = "";
+      this._pathSelection();
       if (link) link.style.display = "none";
       return;
     }
@@ -1618,6 +1662,7 @@ class Dashboard {
     const followIcao = this.globe.getFollowIcao();
     if (!planes.length) {
       listEl.innerHTML = '<p class="empty">No aircraft tracked</p>';
+      this._pathSelection();
       return;
     }
 
@@ -1677,13 +1722,41 @@ class Dashboard {
     this._pathSelection();
   }
 
+  _setupPathControls() {
+    const master = document.getElementById("aircraft-paths");
+    const button = this.trailButton = document.createElement("button");
+    button.id = "globe-trails-btn";
+    button.type = "button";
+    button.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="4" cy="18" r="2"/><path d="M6 18h7a4 4 0 0 0 0-8h-2a3 3 0 1 1 0-6h7M17 1l4 3-4 3"/></svg>Trails';
+    document.getElementById("globe-light-btn").before(button);
+    try { this.globe.pathsOn = localStorage.getItem("sattrack-paths") !== "off"; } catch {}
+    const setAll = enabled => {
+      this.globe.pathsOn = enabled;
+      this.globe.pathOverrides.clear();
+      try { localStorage.setItem("sattrack-paths", enabled ? "on" : "off"); } catch {}
+      document.querySelectorAll(".aircraft-row input").forEach(input => input.checked = enabled);
+      this._pathSelection();
+      this.globe._syncPaths(this.globe.lastData?.adsb);
+      this.globe.viewer.scene.requestRender();
+    };
+    if (master) master.onchange = () => setAll(master.checked);
+    button.onclick = () => setAll(button.getAttribute("aria-pressed") !== "true");
+    this._pathSelection();
+  }
+
   _pathSelection() {
     const master = document.getElementById("aircraft-paths");
-    if (!master) return;
     const boxes = [...document.querySelectorAll(".aircraft-row input")];
     const count = boxes.filter(box => box.checked).length;
-    master.checked = boxes.length ? count === boxes.length : this.globe.pathsOn;
-    master.indeterminate = count > 0 && count < boxes.length;
+    const checked = boxes.length ? count === boxes.length : this.globe.pathsOn;
+    const mixed = count > 0 && count < boxes.length;
+    if (master) {
+      master.checked = checked;
+      master.indeterminate = mixed;
+    }
+    this.trailButton.setAttribute("aria-pressed", mixed ? "mixed" : String(checked));
+    this.trailButton.title = checked ? "Hide aircraft trails" : "Show all aircraft trails";
+    this.trailButton.setAttribute("aria-label", this.trailButton.title);
   }
 
   _renderTelemetry(telemetry) {

@@ -1,4 +1,4 @@
-# SatTrack v2.3.0
+# SatTrack v2.4.1
 
 Automated satellite ground station + live 3D dashboard. Tracks ISS, weather
 sats, and amateur radio birds, records passes with an RTL-SDR, and shows
@@ -172,15 +172,18 @@ the image archive. Apply the same access restrictions to `/archive` and
 
 ### Aircraft flight paths
 
-In **Aircraft**, turn on **All flight paths** or check the box beside an
-individual aircraft. The browser remembers the all-aircraft setting. Use
-the individual boxes to adjust the current view without changing camera
-follow. Paths start off by default.
+Aircraft trails are on by default in live view and replay. Use **Trails**
+beside the globe's **Earth** button or **Aircraft → All flight paths** to
+toggle them. The browser remembers this setting. Use the checkbox beside
+an individual aircraft to adjust the current view without changing camera
+follow. Click a trail to follow its aircraft.
 
 Each line starts at the first available ADS-B fix for that contact. It
 includes earlier fixes from the traffic archive even if you opened the
-dashboard mid-flight. A short connector follows the moving model between
-fixes. The selected path is cyan. Gaps longer than 12 seconds between
+dashboard mid-flight. If history is unavailable, the browser draws trails
+from the fixes it receives. A short connector follows the moving model
+between fixes. The selected path is cyan. The display smooths brief altitude
+spikes without changing the recorded data. Gaps longer than 12 seconds between
 observations start a new path. Paths leave the globe with their aircraft.
 Use replay to revisit a flight up to its last recorded position.
 

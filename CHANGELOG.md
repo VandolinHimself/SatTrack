@@ -2,6 +2,14 @@
 
 Versions are listed newest first. Dates refer to project changes in Git.
 
+## v2.4.1 — 2026-12-17
+
+- Updated the station's Kismet connection to https://kismet.luciuswayne.com.
+
+## v2.4.0 — 2026-12-16
+
+- Made aircraft trails visible by default, fixed disappearing lines during motion and added a Trails button to the globe.
+
 ## v2.3.0 — 2026-12-16
 
 - Added 25× ADS-B replay speed and earlier loading of upcoming traffic at high speeds.

@@ -576,7 +576,7 @@ button svg { width: 17px; height: 17px; display: block; stroke: currentColor; st
   backdrop-filter: blur(12px);
   box-shadow: 0 4px 20px #01081342;
 }
-.globe-overlay { max-width: calc(100% - 250px); padding: 0.65rem 0.85rem; gap: 0.3rem; }
+.globe-overlay { max-width: calc(100% - 345px); padding: 0.65rem 0.85rem; gap: 0.3rem; }
 .observer-label { border: 0; padding: 0; background: none; color: #79e4ba; }
 .observer-label::before, .monitor-state::before {
   content: "";
@@ -613,6 +613,7 @@ button svg { width: 17px; height: 17px; display: block; stroke: currentColor; st
   background: #173247;
   color: #65ebfa;
 }
+#globe-trails-btn[aria-pressed="mixed"] { background:#382e1a; color:#fbbf24; }
 .legend { padding: 0.5rem 0.8rem; justify-content: flex-end; max-width: calc(100% - 420px); }
 #map-source { position: absolute; right: 1rem; bottom: 5px; font: 10px var(--mono); padding: 2px 7px; border-radius: 4px; pointer-events: none; }
 .cesium-credit-compact { max-width: calc(100% - 215px); opacity: 1; }
@@ -763,7 +764,7 @@ button svg { width: 17px; height: 17px; display: block; stroke: currentColor; st
   .brand h1 span, .subtitle, .follow-hint, #map-source, #phase-pill { display: none; }
   .logo { width: 1.7rem; height: 1.7rem; }
   .map-tools button { font-size: 0; gap: 0; padding: 8px; }
-  .globe-overlay { max-width: calc(100% - 145px); }
+  .globe-overlay { max-width: calc(100% - 170px); }
   .reticle-label { font-size: 0.59rem; letter-spacing: 0; }
   .monitor:not(.expanded) { width: min(290px, calc(100% - 20px)); }
   .monitor.has-image:not(.expanded) .monitor-scope { height: min(12dvh, 122px); }
