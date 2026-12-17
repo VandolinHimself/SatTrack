@@ -1,10 +1,26 @@
-# SatTrack v2.0.1
+# SatTrack v2.0.2
 
 Automated satellite ground station + live 3D dashboard. Tracks ISS, weather
 sats, and amateur radio birds, records passes with an RTL-SDR, and shows
 everything on a globe in your browser — including nearby aircraft from Kismet.
 
-The dashboard reads its version from `VERSION`.
+See the [changelog](CHANGELOG.md) for release history. The dashboard and
+API read the current version from `VERSION`.
+
+### Versioning
+
+Each completed change gets one semantic version bump and a dated changelog
+entry. Use `patch` for fixes and maintenance, `minor` for compatible new
+features, and `major` for breaking changes. For example, after fixing a bug,
+run these commands from the repository root.
+
+```bash
+python scripts/bump_version.py patch "Fixed an incorrect timestamp in traffic replay."
+python scripts/bump_version.py --check
+```
+
+The helper updates `VERSION`, the README heading and the changelog. Review
+the entry before committing. It does not commit, tag, push or restart SatTrack.
 
 ### Running from a production Git checkout
 
@@ -49,7 +65,7 @@ sudo systemctl restart satwatch sattrack-serve
 curl -fsS http://127.0.0.1:8082/api/health
 ```
 
-Check for version `2.0.1` and reload the dashboard. Both services must see the
+Check that the health response matches `VERSION` and reload the dashboard. Both services must see the
 same capture directory and `SATTRACK_DATA` directory. If the machine uses a
 different interpreter, install the dependencies there. Restarting the watcher
 during a recording can interrupt that pass.

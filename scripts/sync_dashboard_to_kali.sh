@@ -20,6 +20,8 @@ rsync -av --relative --exclude='__pycache__/' --exclude='*.pyc' \
   "$ROOT/./scripts/satdump.sh" \
   "$ROOT/./scripts/lib/" \
   "$ROOT/./VERSION" \
+  "$ROOT/./CHANGELOG.md" \
+  "$ROOT/./scripts/bump_version.py" \
   "$ROOT/./run.py" \
   "$ROOT/./requirements.txt" \
   "$ROOT/./README.md" \
