@@ -26,6 +26,28 @@ function trafficSegments(frames) {
   return frames;
 }
 
+function localInput(ms) {
+  const date = new Date(ms);
+  return new Date(ms - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+}
+
+// The timeline stays in wall-clock time. Receiver gaps are skipped only when
+// positioning the playhead, so the chart and the chosen endpoints stay aligned.
+function recordedTime(sessions, ms, end, backLimit = null) {
+  if (!sessions?.length) return ms;
+  let lo = 0, hi = sessions.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sessions[mid][1] < ms) lo = mid + 1;
+    else hi = mid;
+  }
+  const next = sessions[lo];
+  const previous = sessions[lo - 1];
+  if (backLimit != null && previous && previous[1] >= backLimit && (!next || ms < next[0]))
+    return previous[1];
+  return next && next[0] <= end ? Math.max(ms, next[0]) : end;
+}
+
 class TrafficReplay {
   constructor(dashboard) {
     this.dash = dashboard;
@@ -33,8 +55,6 @@ class TrafficReplay {
     this.el = key => document.getElementById("traffic-" + key);
     this.panel = document.getElementById("traffic");
     this.range = this.el("range");
-    this.date = this.el("date");
-    this.session = this.el("session");
     this.chart = this.el("activity");
     this.chart.onclick = event => {
       const rect = this.chart.getBoundingClientRect();
@@ -54,24 +74,15 @@ class TrafficReplay {
       if (e.key === "Escape") this.calendar.open = false;
     });
     this.sessions = [];
-    this.session.onchange = () => this.select(Number(this.session.value));
-    this.date.onchange = () => {
-      const t = this.date.valueAsNumber;
-      if (!Number.isFinite(t)) return;
-      const ms = new Date(this.date.value).getTime();
-      const i = this.sessions.findIndex(([start, end]) => ms >= start - 999 && ms <= end);
-      if (i < 0) {
-        this.pause();
-        this.message("No recording at that time. Choose a recorded interval.");
-      } else this.select(i, ms);
-    };
+    this.setupRangePicker();
     this.range.oninput = () => {
       const ms = Number(this.range.value);
-      if (ms === this.end && ms === this.sessions.at(-1)?.[1]) {
-        if (this.active) this.close();
-      } else this.seek(ms, true);
+      if (this.active || ms < this.end) this.seek(ms, true);
     };
-    this.el("back").onclick = () => this.seek((this.active ? this.time : this.end) - 30000);
+    this.el("back").onclick = () => {
+      const ms = Math.max(this.start, (this.active ? this.time : this.end) - 30000);
+      this.seek(recordedTime(this.sessions, ms, this.end, this.start));
+    };
     this.el("next").onclick = () => this.seek(this.time + 30000);
     this.play.onclick = async () => {
       if (this.playing) return this.pause();
@@ -90,6 +101,98 @@ class TrafficReplay {
       if (!this.active && !document.hidden && !this.calendar.open && document.activeElement !== this.range)
         this.refresh();
     }, 30000);
+  }
+
+  setupRangePicker() {
+    // Keep the controls usable while an older PM2 process serves cached HTML.
+    const summary = this.calendar.querySelector("summary");
+    summary.title = "Choose time range";
+    summary.setAttribute("aria-label", summary.title);
+    const text = document.createElement("span");
+    text.textContent = "Range";
+    summary.append(text);
+    const form = document.createElement("form");
+    form.innerHTML = `
+      <div><strong>Time range · local time</strong><small id="traffic-available"></small></div>
+      <div class="presets" aria-label="Recent traffic">
+        <button type="button" data-minutes="15">15m</button>
+        <button type="button" data-minutes="60">1h</button>
+        <button type="button" data-minutes="360">6h</button>
+        <button type="button" data-minutes="1440">24h</button>
+        <button type="button" data-minutes="10080">7d</button>
+      </div>
+      <label>Start<input id="traffic-start" type="datetime-local" step="1" required></label>
+      <label>End<input id="traffic-end" type="datetime-local" step="1" required></label>
+      <div id="traffic-error" role="alert"></div>
+      <button type="submit">Apply range</button>`;
+    this.calendar.replaceChildren(summary, form);
+    const from = this.el("start"), to = this.el("end"), error = this.el("error");
+    const fill = (start, end) => {
+      from.value = localInput(start);
+      to.value = localInput(end);
+      error.textContent = "";
+    };
+    const fit = () => {
+      if (this.calendar.open)
+        form.style.maxHeight = Math.max(90, this.panel.getBoundingClientRect().top - 15) + "px";
+    };
+    window.addEventListener("resize", fit);
+    this.calendar.ontoggle = async () => {
+      this.pickerRequest?.abort();
+      if (!this.calendar.open) return;
+      fit();
+      if (this.sessions.length) fill(this.start, this.end);
+      this.updateAvailability();
+      if (this.active) {
+        // Replay may have been paused while the station recorded more traffic.
+        this.pickerRequest = new AbortController();
+        const {signal} = this.pickerRequest;
+        try {
+          const sessions = await this.get("", signal);
+          if (!signal.aborted && sessions.length) {
+            this.sessions = sessions;
+            this.updateAvailability();
+          }
+        } catch {
+          if (!signal.aborted) error.textContent = "Showing previously loaded availability.";
+        }
+      }
+    };
+    form.oninput = () => { error.textContent = ""; };
+    form.querySelectorAll("[data-minutes]").forEach(button => {
+      button.onclick = () => {
+        if (!this.sessions.length) return;
+        const end = this.sessions.at(-1)[1];
+        fill(Math.max(this.sessions[0][0], end - Number(button.dataset.minutes) * 60000), end);
+      };
+    });
+    form.onsubmit = event => {
+      event.preventDefault();
+      const start = new Date(from.value).getTime();
+      // Include all snapshots in the final second shown by the picker.
+      const end = new Date(to.value).getTime() + 999;
+      if (!Number.isFinite(start + end) || end <= start + 999) {
+        error.textContent = "Choose an end time after the start.";
+      } else if (!this.sessions.some(([a, b]) => a <= end && b >= start)) {
+        error.textContent = "No recorded traffic in this range.";
+      } else if (!this.dash._pendingData?.observer) {
+        error.textContent = "Waiting for the station to connect.";
+      } else {
+        this.interval(Math.max(start, this.sessions[0][0]), Math.min(end, this.sessions.at(-1)[1]));
+        void this.seek(this.start);
+      }
+    };
+  }
+
+  updateAvailability() {
+    const first = this.sessions[0]?.[0], last = this.sessions.at(-1)?.[1];
+    this.el("available").textContent = this.sessions.length
+      ? new Date(first).toLocaleString() + " – " + new Date(last).toLocaleString()
+      : "Waiting for recorded traffic";
+    if (this.calendar.open && this.sessions.length && !this.el("start").value) {
+      this.el("start").value = localInput(this.start);
+      this.el("end").value = localInput(this.end);
+    }
   }
 
   liveClock() {
@@ -139,31 +242,18 @@ class TrafficReplay {
         this.message("Waiting for recorded traffic");
         return;
       }
-      const stamp = ms => new Date(ms).toLocaleString(undefined, {
-        month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-      });
-      const options = this.sessions.map(([a, b], i) => new Option(stamp(a) + " – " + stamp(b), i));
-      this.session.replaceChildren(new Option("Choose a recording", ""), ...options.reverse());
-      this.session.options[0].disabled = true;
       this.message("");
       this.el("controls").hidden = false;
-      const i = this.sessions.length - 1;
-      const [start, end] = sessions[i];
-      this.interval(Math.max(start, end - 3600000), end);
+      const end = sessions.at(-1)[1];
+      this.interval(Math.max(sessions[0][0], end - 3600000), end);
+      this.updateAvailability();
       this.range.value = end;
       this.el("back").disabled = false;
       this.play.disabled = this.start === this.end;
       this.el("next").disabled = true;
-      this.date.value = "";
     } catch {
       if (!signal.aborted) this.message("Traffic history unavailable");
     }
-  }
-
-  select(i, ms) {
-    this.session.value = String(i);
-    this.interval(...this.sessions[i]);
-    return this.seek(ms ?? this.start);
   }
 
   interval(start, end) {
@@ -175,8 +265,10 @@ class TrafficReplay {
     this.range.min = this.start;
     this.range.max = this.end;
     const ends = this.panel.querySelector(".traffic-ends");
-    ends.firstElementChild.textContent = new Date(this.start).toLocaleTimeString();
-    ends.lastElementChild.textContent = new Date(this.end).toLocaleTimeString();
+    const multiDay = new Date(start).toDateString() !== new Date(end).toDateString();
+    const label = ms => multiDay ? new Date(ms).toLocaleString() : new Date(ms).toLocaleTimeString();
+    ends.firstElementChild.textContent = label(start);
+    ends.lastElementChild.textContent = label(end);
   }
 
   async loadChart(signal) {
@@ -207,7 +299,7 @@ class TrafficReplay {
     clearTimeout(this.timer);
     this.prefetch = null;
     this.request = new AbortController();
-    this.time = Math.max(this.start, Math.min(ms, this.end));
+    this.time = recordedTime(this.sessions, Math.max(this.start, Math.min(ms, this.end)), this.end);
     this.frame = null;
     this.play.disabled = true;
     const following = this.globe.getFollowIcao();
@@ -230,7 +322,7 @@ class TrafficReplay {
       let frames = pending && start < this.until + 10000 ? await pending : null;
       if (!frames) frames = await this.get("/frames?start=" + start, signal);
       if (signal.aborted) return;
-      this.frames = trafficSegments(frames.filter(([ms]) => ms >= this.start && ms <= this.end));
+      this.frames = trafficSegments(frames.filter(([ms]) => ms <= this.end));
       this.until = frames[frames.length - 1]?.[0] >= this.end ? Infinity : start + 120000;
       this.paint();
       this.play.disabled = this.start === this.end;
@@ -263,14 +355,16 @@ class TrafficReplay {
     this.range.value = this.time;
     this.el("time").textContent = date.toLocaleString();
     document.getElementById("utc-clock").textContent = formatUtc(date.toISOString());
-    if (document.activeElement !== this.date)
-      this.date.value = new Date(this.time - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
   }
 
   paint() {
     const frame = this.frames.findLast(([ms]) => ms <= this.time);
-    if (!frame || this.time - frame[0] > 12000) throw new Error("No traffic observation");
-    if (frame !== this.frame) this.show(frame);
+    if (!frame || this.time - frame[0] > 12000 ||
+        (this.time === this.end && this.sessions?.length &&
+         !this.sessions.some(([a, b]) => a <= this.time && b >= this.time))) {
+      this.show([this.time, []]);
+    }
+    else if (frame !== this.frame) this.show(frame);
     else this.globe.positionReplay(this.time);
     if (this.second !== Math.floor(this.time / 1000) || !this.playing || this.time === this.end) {
       this.second = Math.floor(this.time / 1000);
@@ -280,7 +374,8 @@ class TrafficReplay {
 
   async tick(now) {
     if (!this.playing) return;
-    this.time = Math.min(this.end, this.time + Math.max(0, now - this.last) * Number(this.el("speed").value));
+    const next = this.time + Math.max(0, now - this.last) * Number(this.el("speed").value);
+    this.time = recordedTime(this.sessions, Math.min(this.end, next), this.end);
     this.last = now;
     if (!this.prefetch && this.time < this.until && this.until - this.time < 20000) {
       this.prefetch = this.get("/frames?start=" + this.until, this.request.signal).catch(() => null);

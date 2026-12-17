@@ -5,7 +5,42 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const src = fs.readFileSync(path.join(__dirname, "../sattrack/web/static/js/traffic.js"), "utf8");
 const segments = vm.runInNewContext(src + "\ntrafficSegments");
+const recordedTime = vm.runInNewContext(src + "\nrecordedTime");
 const plane = lat => ({icao: "A", lat, lon: -96, alt_m: 1234});
+
+test("range selection skips outages in either direction without leaving the selected range", () => {
+  const runs = [[1000, 11000], [75000, 85000], [900000, 910000]];
+  assert.equal(recordedTime(runs, 5000, 85000), 5000);
+  assert.equal(recordedTime(runs, 11000, 85000), 11000);
+  assert.equal(recordedTime(runs, 45000, 85000), 75000);
+  assert.equal(recordedTime(runs, 45000, 85000, 1000), 11000);
+  assert.equal(recordedTime(runs, 45000, 85000, 30000), 75000);
+  assert.equal(recordedTime(runs, 86000, 87000), 87000);
+});
+
+test("a custom range plays across separate recordings and stops before later fixes", async () => {
+  const replay = vm.runInNewContext(src + "\nObject.create(TrafficReplay.prototype)", {
+    performance, requestAnimationFrame() {}, cancelAnimationFrame() {},
+  });
+  Object.assign(replay, {
+    sessions: [[0, 10000], [600000, 610000]], start: 8000, end: 605000,
+    time: 9000, until: 120000, last: 0, playing: true,
+    request: new AbortController(), play: {}, el: () => ({value: "1"}),
+    message() {}, clock() {}, show(frame) { this.frame = frame; },
+    async get(path) {
+      assert.equal(path, "/frames?start=600000");
+      return [[600000, [plane(30)]], [605000, [plane(31)]], [610000, [plane(32)]]];
+    },
+  });
+  await replay.tick(2000);
+  assert.equal(replay.time, 600000);
+  assert.equal(replay.frame[0], 600000);
+  await replay.tick(replay.last + 7000);
+  assert.equal(replay.time, 605000);
+  assert.equal(replay.frame[0], 605000);
+  assert.equal(replay.frame[1][0].segment.to.lat, 31);
+  assert.equal(replay.playing, false);
+});
 
 test("repeated observations share one continuous flight segment", () => {
   const frames = segments([[1000,[plane(30)]], [3000,[plane(30)]], [5000,[plane(31)]]]);

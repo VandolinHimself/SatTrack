@@ -1,4 +1,4 @@
-# SatTrack v2.1.0
+# SatTrack v2.2.0
 
 Automated satellite ground station + live 3D dashboard. Tracks ISS, weather
 sats, and amateur radio birds, records passes with an RTL-SDR, and shows
@@ -187,15 +187,20 @@ Use replay to revisit a flight up to its last recorded position.
 ### Replaying ADS-B traffic
 
 The bottom-center timeline starts in **Live** mode. It shows up to an hour
-of the latest recording. Press **Play** to replay the last five minutes,
-click the activity chart, or use the calendar to choose a recorded interval
-or local date and time. Each bar shows the peak aircraft count in that time slice.
+of activity across all recordings. Press **Play** to replay the last five
+minutes or click the activity chart to seek. Each bar shows the peak aircraft
+count in that time slice.
+
+Choose **Range** (the calendar on small screens). Set **Start** and **End**
+in your browser's local time or choose the most recent 15 minutes, 1 hour,
+6 hours, 24 hours or 7 days. **Apply range** loads the first available
+observation in that window. Press **Play** to start playback.
 Use the slider or 30-second buttons to seek. Play at ½× to 10× and select
 an aircraft to follow it and inspect its recorded diagnostics.
 
 Replay shows aircraft only. The globe interpolates between recorded fixes.
-Gaps longer than 12 seconds start a new interval. Playback stops at the end
-of the chosen interval. **Go live** restores current traffic, spacecraft
+Playback skips gaps longer than 12 seconds and stops at the end of the
+chosen range. **Go live** restores current traffic, spacecraft
 and the pass monitor. Recording continues independently during replay.
 
 The dashboard saves successful Kismet polls even without a browser open.

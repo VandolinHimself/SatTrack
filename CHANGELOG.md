@@ -2,6 +2,10 @@
 
 Versions are listed newest first. Dates refer to project changes in Git.
 
+## v2.2.0 — 2026-12-16
+
+- Choose a start and end time for ADS-B replay or use a preset. Playback skips receiver gaps across recordings.
+
 ## v2.1.0 — 2026-12-16
 
 - Added full ADS-B flight paths with all-aircraft and individual toggles in live view and replay.

@@ -799,11 +799,23 @@ button svg { width: 17px; height: 17px; display: block; stroke: currentColor; st
 .traffic label, .traffic-ends, #traffic-message { color:#aec1d5; font-size:.65rem; }
 #traffic-message { text-align:center; margin-bottom:4px; }
 #traffic-message:empty { display:none; }
-#traffic-session, #traffic-date { display:block; width:100%; margin-top:5px; }
-#traffic-calendar summary { display:flex; list-style:none; }
+#traffic-calendar summary { display:flex; list-style:none; align-items:center; gap:5px; white-space:nowrap; }
 #traffic-calendar summary::-webkit-details-marker { display:none; }
 #traffic-calendar svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.7; }
-#traffic-calendar > div { position:absolute; right:0; bottom:calc(100% + 7px); width:min(310px,100%); padding:14px; border-radius:10px; background:#081524; border:1px solid #385067; display:grid; gap:12px; }
+#traffic-calendar form {
+  position:absolute; right:0; bottom:calc(100% + 7px); width:min(350px,100%);
+  overflow-y:auto; padding:14px; border-radius:10px; background:#081524;
+  border:1px solid #385067; display:grid; gap:10px; color:#dbe9f6; box-shadow:0 8px 26px #0008;
+}
+#traffic-calendar label { display:grid; grid-template-columns:40px minmax(0,1fr); align-items:center; font-size:.74rem; }
+#traffic-calendar input { min-width:0; width:100%; }
+#traffic-calendar small { display:block; margin-top:5px; color:#adc1d5; line-height:1.45; }
+#traffic-calendar .presets { display:flex; gap:5px; }
+#traffic-calendar .presets button { flex:1; padding:6px 2px; }
+#traffic-calendar button[type=submit] { color:#061321; background:#66dce8; font-weight:600; }
+#traffic-calendar [role=alert] { color:#ffac88; font-size:.7rem; }
+#traffic-calendar [role=alert]:empty { display:none; }
+@container (max-width:625px) { #traffic-calendar summary span { display:none; } }
 #traffic-range { display:block; width:100%; height:12px; accent-color:var(--mode); padding:0; margin:0; }
 #traffic-time { color:var(--mode); text-align:center; font-variant-numeric:tabular-nums; }
 #traffic-activity { display:flex; gap:1px; align-items:end; height:20px; margin:0 7px; cursor:crosshair; }
