@@ -2,6 +2,10 @@
 
 Versions are listed newest first. Dates refer to project changes in Git.
 
+## v2.3.0 — 2026-12-16
+
+- Added 25× ADS-B replay speed and earlier loading of upcoming traffic at high speeds.
+
 ## v2.2.0 — 2026-12-16
 
 - Choose a start and end time for ADS-B replay or use a preset. Playback skips receiver gaps across recordings.

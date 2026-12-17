@@ -1,4 +1,4 @@
-# SatTrack v2.2.0
+# SatTrack v2.3.0
 
 Automated satellite ground station + live 3D dashboard. Tracks ISS, weather
 sats, and amateur radio birds, records passes with an RTL-SDR, and shows
@@ -195,7 +195,7 @@ Choose **Range** (the calendar on small screens). Set **Start** and **End**
 in your browser's local time or choose the most recent 15 minutes, 1 hour,
 6 hours, 24 hours or 7 days. **Apply range** loads the first available
 observation in that window. Press **Play** to start playback.
-Use the slider or 30-second buttons to seek. Play at ½× to 10× and select
+Use the slider or 30-second buttons to seek. Play at ½× to 25× and select
 an aircraft to follow it and inspect its recorded diagnostics.
 
 Replay shows aircraft only. The globe interpolates between recorded fixes.

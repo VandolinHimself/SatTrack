@@ -61,6 +61,9 @@ class TrafficReplay {
       this.seek(Math.round(this.start + (event.clientX - rect.left) / rect.width * (this.end - this.start)));
     };
     this.play = this.el("play");
+    // PM2 can still be serving the previous HTML while static assets update.
+    const speed = this.el("speed");
+    if (!speed.querySelector('option[value="25"]')) speed.add(new Option("25×", "25"));
     this.calendar = this.el("calendar");
     this.el("live").onclick = () => {
       this.calendar.open = false;
@@ -374,10 +377,12 @@ class TrafficReplay {
 
   async tick(now) {
     if (!this.playing) return;
-    const next = this.time + Math.max(0, now - this.last) * Number(this.el("speed").value);
+    const speed = Number(this.el("speed").value);
+    const next = this.time + Math.max(0, now - this.last) * speed;
     this.time = recordedTime(this.sessions, Math.min(this.end, next), this.end);
     this.last = now;
-    if (!this.prefetch && this.time < this.until && this.until - this.time < 20000) {
+    // Allow at least two seconds of wall time to fetch the next playback window.
+    if (!this.prefetch && this.time < this.until && this.until - this.time < Math.max(20000, speed * 2000)) {
       this.prefetch = this.get("/frames?start=" + this.until, this.request.signal).catch(() => null);
     }
     if (this.time >= this.until) {

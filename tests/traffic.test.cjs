@@ -58,14 +58,14 @@ test("no interpolation across loss of contact or a recording outage", () => {
   }
 });
 
-test("playback preloads the next window and stops at the archive boundary", async () => {
+for (const speed of [10, 25]) test(`${speed}× playback preloads the next window and stops at the archive boundary`, async () => {
   const replay = vm.runInNewContext(src + "\nObject.create(TrafficReplay.prototype)", {
     performance, requestAnimationFrame() {}, cancelAnimationFrame() {},
   });
   const requests = [];
   Object.assign(replay, {
     playing: true, start: 0, time: 100000, until: 120000, last: 0, end: 130000,
-    request: new AbortController(), play: {}, el: () => ({value: "10"}),
+    request: new AbortController(), play: {}, el: () => ({value: String(speed)}),
     message() {}, clock() {}, show(frame) { this.frame = frame; },
     globe: {positionReplay() {}},
     frames: [[100000, []]],
@@ -75,8 +75,9 @@ test("playback preloads the next window and stops at the archive boundary", asyn
     },
   });
   await replay.tick(100);
+  assert.equal(replay.time, 100000 + 100 * speed);
   assert.deepEqual(requests, ["/frames?start=120000"]);
-  await replay.tick(2000);
+  await replay.tick(20000 / speed);
   assert.equal(replay.frame[0], 120000);
   assert.equal(requests.length, 1);
   await replay.tick(replay.last + 2000);
